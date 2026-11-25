@@ -117,6 +117,7 @@ interface VscodeServerHandleArgs {
   viewer: BaseUser
   owner: { id: string; name: string }
   project: BaseProject
+  perspectiveId: string
   removeServerFromMap: () => void
 }
 
@@ -124,15 +125,18 @@ interface VscodeServerHandleArgs {
  * Non-reusable; construct a new handle to start a new server. */
 export class VscodeServerHandle implements AsyncDisposable {
   /** Unique ID of this VSCode server instance. */
-  readonly uuid = crypto.randomUUID()
+  private readonly uuid = crypto.randomUUID()
+  /** The stable identifier that a specific user uses to connect to a specific project */
+  readonly perspectiveId
   /** Host directory in which the host looks for the UDS file.
   Not bound in the sandbox. */
-  readonly socketDir = `/tmp/vsc-${this.uuid}/`
+  readonly socketDir = `/tmp/vsc-sockets/`
   /** Host directory where the code-server will place the UDS file.
   Bound in the sandbox and writable by sandboxed processes. */
-  readonly sandboxSocketDir = `${this.socketDir}sandbox/`
-  /** Host path to the UDS that the host will connect to. */
-  readonly socketPath = `${this.socketDir}${VSCODE_SOCKET_FILENAME}`
+  readonly sandboxSocketDir = `${this.socketDir}sandbox-${this.uuid}/`
+  /** Host path to the UDS that the host will connect to.
+   * Not cleaned up, because cleanup might delete a different VscodeServerHandle's UDS. */
+  readonly socketPath
   /** Host path to the UDS that code-server will create. */
   readonly sandboxSocketPath = `${this.sandboxSocketDir}${VSCODE_SOCKET_FILENAME}`
   readonly viewer
@@ -143,11 +147,13 @@ export class VscodeServerHandle implements AsyncDisposable {
    * Called synchronously as the first step in `[Symbol.asyncDispose]`.  */
   readonly removeServerFromMap
 
-  constructor({ viewer, owner, project, removeServerFromMap }: VscodeServerHandleArgs) {
+  constructor({ viewer, owner, project, perspectiveId, removeServerFromMap }: VscodeServerHandleArgs) {
     const { promise, resolve, reject } = Promise.withResolvers<void>()
     this.started = promise
     this.resolveStarted = resolve
     this.rejectStarted = reject
+    this.perspectiveId = perspectiveId
+    this.socketPath = `${this.socketDir}${this.perspectiveId}.sock`
     this.viewer = viewer
     this.owner = owner
     this.project = project
@@ -173,13 +179,13 @@ export class VscodeServerHandle implements AsyncDisposable {
   private disposables = new AsyncDisposableStack()
 
   private get description(): string {
-    return `vscode-server ${this.uuid} (project ${this.project.id}, viewer ${this.viewer.id})`
+    return `vscode-server ${this.perspectiveId} (project ${this.project.id}, viewer ${this.viewer.id}, uuid ${this.uuid})`
   }
 
   /** Path and query string that should be used to connect to the VSCode web interface. */
   get vscodeIframeSrc(): string {
     const params = new URLSearchParams({ folder: bwrapProjectDir(this.project.name) })
-    return `/_vs/${this.uuid}/?${params}`
+    return `/_vs/${this.perspectiveId}/?${params}`
   }
 
   /** Signal the server to start.
@@ -199,10 +205,8 @@ export class VscodeServerHandle implements AsyncDisposable {
     }
     this.startCalled = true
     ;(async () => {
-      await fs.mkdir(this.socketDir, { recursive: true })
       await fs.mkdir(this.sandboxSocketDir, { recursive: true })
       this.disposables.defer(async () => {
-        await fs.rm(this.socketDir, { recursive: true, force: true })
         await fs.rm(this.sandboxSocketDir, { recursive: true, force: true })
       })
 
@@ -319,7 +323,7 @@ export class VscodeServerHandle implements AsyncDisposable {
           // Create a hardlink to the socket where nginx will look for it, after checking it's actually a socket
           await waitForFileToExist(this.sandboxSocketPath)
           // This path is not sandbox-visible, so cannot be swapped under us by sandboxed processes
-          const tmpSocketPath = `${this.socketPath}.tmp`
+          const tmpSocketPath = `${this.socketPath}.tmp.${this.uuid}`
           await fs.link(this.sandboxSocketPath, tmpSocketPath)
           if (!(await fs.lstat(tmpSocketPath)).isSocket()) {
             throw new Error(`expected socket was not a socket: ${tmpSocketPath}`)

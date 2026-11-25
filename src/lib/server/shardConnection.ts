@@ -83,12 +83,13 @@ export class ShardCoordinator {
    * reusing a current session if one already exists.
    * Assumes that `viewer` has permissions to view `project`.
    * Returns the path to the corresponding VSCode `iframe`. */
-  async ensureSession(viewer: User, owner: User, project: Project): Promise<string> {
+  async ensureSession(viewer: User, owner: User, project: Project, perspectiveId: string): Promise<string> {
     const packageSets = await getDb().projectPackageSet.findMany({ where: { projectId: project.id } })
     const response = await shardConnection.ensureSession.mutate({
       viewer,
       owner,
       project,
+      perspectiveId,
       packageSets: packageSets.map(({ packageSet }) => packageSet),
     })
     return response.iframeUrl
@@ -123,7 +124,7 @@ export class ShardCoordinator {
       for (const s of servers) {
         if (project) {
           result.push({
-            perspectiveId: s.uuid,
+            perspectiveId: s.perspectiveId,
             viewerId: s.viewer.id,
             viewerUsername: s.viewer.name,
             ownerUsername: project.user.name,
@@ -133,7 +134,7 @@ export class ShardCoordinator {
           })
         } else {
           result.push({
-            perspectiveId: s.uuid,
+            perspectiveId: s.perspectiveId,
             viewerId: s.viewer.id,
             viewerUsername: s.viewer.name,
             projectId,
