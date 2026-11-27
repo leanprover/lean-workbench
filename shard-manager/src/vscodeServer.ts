@@ -132,8 +132,16 @@ export class VscodeServerHandle implements AsyncDisposable {
   readonly owner
   readonly project
   readonly createdAt
+  /** Callback given to constructor that removes this server from the map of servers.
+   * Called on normal process exit as the first (and synchronous) step in `[Symbol.asyncDispose]`.  */
+  readonly removeServerFromMap
 
-  constructor(viewer: BaseUser, owner: { id: string; name: string }, project: BaseProject) {
+  constructor(
+    viewer: BaseUser,
+    owner: { id: string; name: string },
+    project: BaseProject,
+    removeServerFromMap: () => void,
+  ) {
     const { promise, resolve, reject } = Promise.withResolvers<void>()
     this.started = promise
     this.resolveStarted = resolve
@@ -142,6 +150,7 @@ export class VscodeServerHandle implements AsyncDisposable {
     this.owner = owner
     this.project = project
     this.createdAt = new Date().toISOString()
+    this.removeServerFromMap = removeServerFromMap
   }
 
   /** Whether {@link start} has been called. */
@@ -249,7 +258,9 @@ export class VscodeServerHandle implements AsyncDisposable {
           // Don't tell people they should be updating software they can't update
           '--disable-update-check',
           // Reduce how long the extension host process waits for a web client to reconnect (default 3h).
-          '--reconnection-grace-time', '60',
+          '--reconnection-grace-time', '240',
+          // Shutdown code-server if there hasn't been an active connection after a predetermined amount of time (by default, it will never close).
+          '--idle-timeout-seconds', '300',
           // Disable proxy routes to forwarded ports
           // https://coder.com/docs/code-server/FAQ#how-do-i-disable-the-proxy
           '--disable-proxy',
@@ -271,6 +282,10 @@ export class VscodeServerHandle implements AsyncDisposable {
         new Promise<void>((_, reject) => {
           proc.once('close', () => {
             this.proc = undefined
+            this[Symbol.asyncDispose]().catch((e: unknown) =>
+              console.error(`Failed to clean up ${this.description}:`, e),
+            )
+            // This code is reached on normal exit, after the port is bound, but the Promise.race already settled
             reject(new Error(`${this.description} exited before binding port`))
           })
           proc.once('error', err => {
@@ -344,6 +359,7 @@ export class VscodeServerHandle implements AsyncDisposable {
    * Must be invoked after a `start()` failure. */
   async [Symbol.asyncDispose]() {
     if (this.disposing) return this.disposing
+    this.removeServerFromMap()
     this.disposing = (async () => {
       if (this.startCalled) {
         await this.started.catch(() => {})
