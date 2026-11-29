@@ -9,11 +9,11 @@ updates:
     commit-message:
       prefix: 'chore'
 
+  # Only get dependabot security updates for npm; prefix with "chore" to match commit comvention
   - package-ecosystem: 'npm'
     directory: '/'
     schedule:
       interval: 'weekly'
-    cooldown:
-      default-days: 7
+    open-pull-requests-limit: 0
     commit-message:
       prefix: 'chore'
