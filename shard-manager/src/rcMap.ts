@@ -6,7 +6,7 @@ export interface RcMapLease<T> extends AsyncDisposable {
 }
 
 /** A keyed pool of reference-counted {@link AsyncDisposable} resources. */
-export class RcMap<K, V extends AsyncDisposable> {
+export class RcMap<K, V extends AsyncDisposable> implements AsyncDisposable {
   private activeEntries = new Map<K, { value: Promise<V>; count: number }>()
   /** An entry's removal from `activeEntries` triggers a call to `value[Symbol.asyncDispose]()`.
    * The resulting promise is placed in `disposingEntries`.
@@ -41,6 +41,7 @@ export class RcMap<K, V extends AsyncDisposable> {
       }
       throw err
     })
+
     let released = false
     return {
       value,
@@ -81,15 +82,21 @@ export class RcMap<K, V extends AsyncDisposable> {
    *
    * Passing `force = true` forcibly revokes all leases. */
   close(force?: boolean) {
-    if (this.closing) return this.closing.promise
     if (force) {
       for (const [key, { value }] of this.activeEntries) {
         void this.dispose(key, value)
       }
     }
+    if (this.closing) return this.closing.promise
 
     this.closing = Promise.withResolvers()
     this.checkForClosing()
     return this.closing.promise
+  }
+
+  /** Dispose all resources at once. Never throws.
+   * Subsequent calls to `acquire` will throw a `ReferenceError`. */
+  [Symbol.asyncDispose]() {
+    return this.close()
   }
 }
