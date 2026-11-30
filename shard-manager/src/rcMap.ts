@@ -69,7 +69,7 @@ export class RcMap<K, V extends AsyncDisposable> implements AsyncDisposable {
   }
 
   /** Whenever activeEntries might become empty, check to see if we're in the closing condition.
-   * If only disposal remains, then wait for disposals to finish and trigger the `this.closing.complete` promise. */
+   * If only disposal remains, then wait for disposals to finish and trigger `this.closing.promise`. */
   private checkForClosing() {
     if (this.closing && this.activeEntries.size === 0) {
       const closingTrigger = this.closing.resolve
