@@ -35,7 +35,7 @@ export class RcMap<K, V extends AsyncDisposable> implements AsyncDisposable {
     }
     resource.count++
     const value = await resource.value.catch((err: unknown) => {
-      if (--resource.count === 0) {
+      if (--resource.count === 0 && this.activeEntries.get(key) === resource) {
         this.activeEntries.delete(key)
         this.checkForClosing()
       }
