@@ -70,12 +70,12 @@ async function shutdown(reason: string, error?: unknown) {
   )
 
   console.log('Terminating collaboration servers')
-  await collabServers.close()
+  await collabServers[Symbol.asyncDispose]()
 
   console.log('Removing mount points')
   // force=true is necessary because the publication server may have external leases;
   // these can't resolve because we've stopped accepting connections.
-  // TODO fix this and remove the `force` option from RcMap.close
+  // TODO fix this and remove RcMap.close
   await mounts.close(true)
 }
 
