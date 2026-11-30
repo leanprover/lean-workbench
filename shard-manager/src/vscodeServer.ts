@@ -328,9 +328,14 @@ export class VscodeServerHandle implements AsyncDisposable {
   }
 
   /** Add a callback to the LIFO {@link AsyncDisposableStack} that runs on `dispose()`
-   * (after the process has exited). */
+   * (after the process has exited).
+   * The callback runs immediately if the handle was already disposed. */
   addDisposable(f: () => Promise<void>) {
-    this.disposables.defer(f)
+    if (this.disposables.disposed) {
+      f().catch((err: unknown) => console.error(`Cleanup failed for ${this.description}`, err))
+    } else {
+      this.disposables.defer(f)
+    }
   }
 
   /** Signal the server to shut down and clean up allocated resources.
