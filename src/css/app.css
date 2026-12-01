@@ -359,6 +359,7 @@ ul.action-list {
     display: grid;
     align-items: center;
     grid-template-columns: 1fr fit-content(180px) max-content;
+    grid-template-rows: minmax(32px, auto);
     font-size: 14px;
 
     div {
