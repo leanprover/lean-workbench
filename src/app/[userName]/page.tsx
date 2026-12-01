@@ -1,10 +1,9 @@
-import { zUserName } from '@leanprover/workbench-shared'
+import { compareLastAccessedDesc, zUserName } from '@leanprover/workbench-shared'
 import { getProjectDir } from '@leanprover/workbench-shared/node'
-import { type Route } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import z from 'zod'
 
+import { ProjectLink } from '@/app/components/ProjectLink'
 import { requireAuth } from '@/lib/server/auth'
 import { getConfig, isPublishingEnabled } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
@@ -13,6 +12,8 @@ import { hasPublishManifest } from '@/lib/server/views'
 
 import { NewProjectForm } from './NewProjectForm'
 import { ProjectRow } from './ProjectRow'
+import { PublicProfile } from './PublicProfile'
+import { ShowProjectDates } from './ShowProjectDates'
 
 const zParams = z.object({
   userName: zUserName,
@@ -35,43 +36,92 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
   const user = await db.user.findUnique({ where: { name: userName } })
   if (!user) notFound()
 
-  const isOwner = viewerSession.user.id === user.id
-  const canPublishHere = isOwner && isPublishingEnabled(getConfig())
-  const projects = await Promise.all(
-    (!cfg.isPublicProjectSharingEnabled && !isOwner
-      ? [] // Only owners can see their projects if project sharing is disabled
-      : await db.project.findMany({
-          where: { userId: user.id, ...(isOwner ? {} : { isPublic: true }) },
-          select: { id: true, name: true, isPublic: true },
-          orderBy: { createdAt: 'asc' },
+  if (user.id !== viewerSession.user.id) {
+    return <PublicProfile viewer={viewerSession.user} user={user} />
+  }
+
+  const canPublishHere = isPublishingEnabled(getConfig())
+  const [userProjects, otherProjects] = await Promise.all([
+    Promise.all(
+      (
+        await db.project.findMany({
+          where: { userId: user.id },
+          select: {
+            id: true,
+            name: true,
+            isPublic: true,
+            createdAt: true,
+            perspectives: { where: { viewerId: user.id }, select: { lastAccessed: true } },
+          },
+          orderBy: { createdAt: 'desc' },
         })
-    ).map(async p => ({ ...p, canPublish: canPublishHere && (await hasPublishManifest(getProjectDir(user, p.id))) })),
-  )
-  const templates = isOwner ? (await listTemplates()).filter(template => template.visible) : []
+      )
+        .sort(compareLastAccessedDesc)
+        .map(async p => ({
+          ...p,
+          canPublish: canPublishHere && (await hasPublishManifest(getProjectDir(user, p.id))),
+        })),
+    ),
+    db.projectPerspective.findMany({
+      where: {
+        viewerId: user.id,
+        project: { userId: { not: user.id }, isPublic: true },
+      },
+      select: {
+        projectId: true,
+        lastAccessed: true,
+        project: { select: { id: true, name: true, createdAt: true, user: { select: { name: true } } } },
+      },
+      orderBy: { lastAccessed: 'desc' },
+    }),
+  ])
+
+  const templates = (await listTemplates()).filter(template => template.visible)
 
   return (
     <>
-      <h1>{isOwner ? 'Your' : `${user.displayName ?? user.name}’s`} projects</h1>
-      {projects.length === 0 ? (
-        <p className='empty'>
-          {isOwner ? <>No projects yet.{templates.length > 0 && ' Create one below.'}</> : 'No public projects.'}
-        </p>
-      ) : (
-        <ul className='action-list'>
-          {projects.map(p => (
-            <li key={p.id}>
-              {isOwner ? (
-                <ProjectRow project={p} username={user.name} canPublish={p.canPublish} />
-              ) : (
-                <div>
-                  <Link href={`/${user.name}/${encodeURIComponent(p.name)}/` as Route}>{p.name}</Link>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {templates.length > 0 && <NewProjectForm templates={templates} />}
+      <h1>Projects</h1>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <section>
+          {userProjects.length === 0 && (
+            <p className='empty'>No projects yet.{templates.length > 0 && ' Create one below.'}</p>
+          )}
+          <ul className='action-list'>
+            {userProjects.map(({ id, name, isPublic, canPublish, createdAt, perspectives }) => (
+              <li key={id}>
+                <ProjectRow
+                  projectId={id}
+                  name={name}
+                  isPublic={isPublic}
+                  username={user.name}
+                  canPublish={canPublish}
+                  createdAt={createdAt}
+                  lastAccessed={perspectives[0]?.lastAccessed ?? null}
+                />
+              </li>
+            ))}
+          </ul>
+
+          {templates.length > 0 && <NewProjectForm templates={templates} />}
+        </section>
+        {otherProjects.length > 0 && cfg.isPublicProjectSharingEnabled && (
+          <section>
+            <h2>Projects you’ve accessed</h2>
+            <ul className='action-list'>
+              {otherProjects.map(({ project, lastAccessed }) => (
+                <li key={project.id}>
+                  <div>
+                    <div>
+                      <ProjectLink ownerUsername={project.user.name} projectName={project.name} />
+                    </div>
+                    <ShowProjectDates createdAt={project.createdAt} lastAccessed={lastAccessed} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </>
   )
 }
