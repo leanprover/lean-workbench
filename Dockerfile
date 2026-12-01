@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- base image: Node.js installation shared between builders and runners --
-FROM buildpack-deps:24.04-curl AS base
+FROM buildpack-deps:26.04-curl AS base
 # Should match code-server/.node-version, checked out at CODE_SERVER_VERSION.
 ARG NODE_VERSION="24.18.0"
 RUN curl -sSfL https://deb.nodesource.com/setup_24.x | bash - \
@@ -15,7 +15,7 @@ FROM base AS builder-code-server
 # Build prerequisites (see code-server/docs/CONTRIBUTING.md "Requirements")
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        build-essential g++ make pkg-config python-is-python3 \
+        build-essential pkg-config python-is-python3 \
         libx11-dev libxkbfile-dev libsecret-1-dev libkrb5-dev \
         git git-lfs jq quilt rsync unzip \
     && rm -rf /var/lib/apt/lists/* \
@@ -54,12 +54,8 @@ RUN npm run build
 # which we use to test our vscode-workbench extension
 # (see code-server-patches/004-build-desktop.diff).
 RUN VERSION="${CODE_SERVER_VERSION}" npm run build:vscode
-RUN arch=$(uname -m) \
-    && if [ "${arch}" = "x86_64" ]; then arch="x64"; \
-       elif [ "${arch}" = "aarch64" ]; then arch="arm64"; \
-       else echo "unsupported architecture: ${arch}" >&2; exit 1; fi \
-    && mv /code-server/lib/VSCode-linux-${arch} /vscode-desktop
-# Lands in /code-server/release
+RUN mv /code-server/lib/VSCode-linux-* /vscode-desktop
+    # Lands in /code-server/release
 RUN KEEP_MODULES=1 npm run release
 
 # --- vscode-workbench tester: test our extension with patched VS Code ---
@@ -69,10 +65,7 @@ FROM base AS tester-vscode-workbench
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         xvfb \
-        libgtk-3-0t64 libgbm1 libnss3 libnspr4 libasound2t64 \
-        libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 \
-        libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libxkbcommon0 \
-        libxshmfence1 libpango-1.0-0 libcairo2 libdbus-1-3 \
+        libgtk-3-0t64 libnss3 libasound2t64 \
     && rm -rf /var/lib/apt/lists/*
 
 # Minimal set of files needed to build vscode-workbench.
@@ -90,20 +83,7 @@ FROM base AS builder-base
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        meson ninja-build pkg-config libcap-dev xz-utils gcc g++ libc6-dev make unzip
-
-# Will be copied to runner images
-RUN mkdir /app
-
-# Build bubblewrap 0.11.1 from source (need --tmp-overlay support; Ubuntu 24.04 only has 0.9.0)
-ARG BUBBLEWRAP_VERSION="0.11.1"
-RUN curl -sSfL https://github.com/containers/bubblewrap/releases/download/v${BUBBLEWRAP_VERSION}/bubblewrap-${BUBBLEWRAP_VERSION}.tar.xz \
-    | tar -xJ \
-    && cd bubblewrap-${BUBBLEWRAP_VERSION} \
-    && meson setup _build --prefix=/usr --buildtype=release \
-    && ninja -C _build \
-    && ninja -C _build install \
-    && cd / && rm -rf /bubblewrap-${BUBBLEWRAP_VERSION}
+        gcc g++ libc6-dev make unzip
 
 COPY --from=builder-code-server /code-server/release /app/vscode-server
 
@@ -128,7 +108,7 @@ FROM base AS runner-base
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        nginx strace git libcap2 gettext-base rsync \
+        nginx git bubblewrap gettext-base rsync \
         build-essential jq \
         texlive-latex-base texlive-latex-recommended texlive-latex-extra \
         texlive-pictures texlive-fonts-recommended texlive-fonts-extra \
@@ -138,11 +118,6 @@ RUN apt-get update \
 
 WORKDIR /app/
 
-# Create the user-routes dir for dynamic nginx includes
-RUN mkdir -p /etc/nginx/user-routes
-
-COPY --from=builder-base --parents /usr/bin/bwrap /
-
 EXPOSE 3000
 
 ENTRYPOINT ["/app/workbench/start.sh"]
@@ -150,9 +125,9 @@ ENTRYPOINT ["/app/workbench/start.sh"]
 # --- dev runner image: /app/workbench and vscode-workbench are empty, expect host mounts ---
 FROM runner-base AS runner-dev
 
-# Tools for interactive development
+# Tools for debugging and interactive development
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends htop \
+    && apt-get install -y --no-install-recommends htop strace mg nano vim-tiny \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder-base /app /app
