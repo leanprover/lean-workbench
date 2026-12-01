@@ -133,7 +133,7 @@ export class VscodeServerHandle implements AsyncDisposable {
   readonly project
   readonly createdAt
   /** Callback given to constructor that removes this server from the map of servers.
-   * Called on normal process exit as the first (and synchronous) step in `[Symbol.asyncDispose]`.  */
+   * Called synchronously as the first step in `[Symbol.asyncDispose]`.  */
   readonly removeServerFromMap
 
   constructor(
