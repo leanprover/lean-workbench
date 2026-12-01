@@ -98,8 +98,10 @@ export class RcMap<K, V extends AsyncDisposable> implements AsyncDisposable {
     return this.closing.promise
   }
 
-  /** Dispose all resources at once. Never throws.
-   * Subsequent calls to `acquire` will throw a `ReferenceError`. */
+  /** Marks the map for disposal:
+   * subsequent calls to `acquire` will throw a `ReferenceError`.
+   * Resolves once all leases have been released.
+   * Never throws. */
   [Symbol.asyncDispose]() {
     return this.close()
   }
