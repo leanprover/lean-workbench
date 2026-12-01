@@ -105,7 +105,7 @@
     "@types/mocha": "^10.0",
     "@types/vscode": "~1.120",
     "@types/ws": "^8.18",
-    "@vscode/test-cli": "^0.0.12",
+    "@vscode/test-cli": "^0.0.15",
     "@vscode/test-electron": "^2.5",
     "esbuild": "^0.28"
   },
