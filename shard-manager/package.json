@@ -9,6 +9,6 @@
   "main": "src/export.ts",
   "dependencies": {
     "@leanprover/workbench-shared": "*",
-    "@trpc/server": "^11.19.0"
+    "@trpc/server": "^11.29.12"
   }
 }
