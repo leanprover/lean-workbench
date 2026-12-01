@@ -118,7 +118,7 @@ export const updateOAuthConfig = submitAction(zUpdateOAuth, async ({ clientId, c
 
 const zEditorSession = z.object({
   projectId: zProjectId,
-  sessionId: z.string().min(1),
+  sessionId: z.uuidv4(),
 })
 
 export const killEditorSession = serverAction(zEditorSession, async ({ projectId, sessionId }) => {
