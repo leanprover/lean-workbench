@@ -77,10 +77,13 @@ export class RcMap<K, V extends AsyncDisposable> implements AsyncDisposable {
     }
   }
 
-  /** Dispose all resources at once. Never throws.
-   * Subsequent calls to `acquire` will throw a `ReferenceError`.
+  /** Marks the map for disposal:
+   * subsequent calls to `acquire` will throw a `ReferenceError`.
+   * Resolves once all leases have been released.
+   * Never throws.
    *
-   * Passing `force = true` forcibly revokes all leases. */
+   * Passing `force = true` immediately disposes all entries,
+   * without waiting for leaseholders to drop their leases. */
   close(force?: boolean) {
     if (force) {
       for (const [key, { value }] of this.activeEntries) {
