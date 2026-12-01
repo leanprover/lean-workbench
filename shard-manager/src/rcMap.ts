@@ -7,6 +7,7 @@ export interface RcMapLease<T> extends AsyncDisposable {
 
 /** A keyed pool of reference-counted {@link AsyncDisposable} resources. */
 export class RcMap<K, V extends AsyncDisposable> implements AsyncDisposable {
+  /** Entries whose reference count is not `0`. */
   private activeEntries = new Map<K, { value: Promise<V>; count: number }>()
   /** An entry's removal from `activeEntries` triggers a call to `value[Symbol.asyncDispose]()`.
    * The resulting promise is placed in `disposingEntries`.
