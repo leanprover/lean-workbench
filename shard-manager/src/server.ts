@@ -70,14 +70,13 @@ async function shutdown(reason: string, error?: unknown) {
   )
 
   console.log('Terminating collaboration servers')
-  await collabServers[Symbol.asyncDispose]().catch((reason: unknown) =>
-    console.error('Error terminating VSCode collaboration servers', reason),
-  )
+  await collabServers[Symbol.asyncDispose]()
 
   console.log('Removing mount points')
-  await mounts[Symbol.asyncDispose]().catch((reason: unknown) =>
-    console.error('Error cleaning up mount points:', reason),
-  )
+  // force=true is necessary because the publication server may have external leases;
+  // these can't resolve because we've stopped accepting connections.
+  // TODO fix this and remove RcMap.close
+  await mounts.close(true)
 }
 
 process.once('SIGTERM', () => shutdown('SIGTERM'))
