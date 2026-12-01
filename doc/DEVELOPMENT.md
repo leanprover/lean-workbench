@@ -66,7 +66,7 @@ you'll also need to run the following command *outside* the sandbox.
 sbx ports workbench --publish 43000:3000/tcp4
 ```
 
-After running the makefile targets insidethe sandbox (i.e. `make dev`),
+After running the makefile targets inside the sandbox (i.e. `make dev`),
 the sandboxed server will be available on the host machine at <http://workbench.localhost:43000>
 
 Hot module reloading won't work correctly if you're making edits outside of the VM.
