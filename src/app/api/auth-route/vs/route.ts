@@ -10,9 +10,9 @@ export async function GET(req: Request) {
   const uri = req.headers.get('x-auth-uri') ?? ''
   const match = uri.match(/^\/_vs\/([^/]+)\/.*$/)
   if (!match) forbidden()
-  const sessionId = match[1]!
+  const perspectiveId = match[1]!
   const userSession = await requireAuth()
-  const socketPath = await getShardCoordinator().socketPathForViewer(userSession.user.id, sessionId)
+  const socketPath = await getShardCoordinator().socketPathForViewer(userSession.user.id, perspectiveId)
   if (!socketPath) forbidden()
   return new Response(null, { status: 200, headers: { 'X-Socket-Path': socketPath } })
 }
