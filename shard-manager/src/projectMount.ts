@@ -27,7 +27,7 @@ export class ProjectMountHandle implements AsyncDisposable {
     const { mergedDir, workDir } = this.overlay
     try {
       await execFileAsync('umount', [mergedDir])
-      await Promise.all([
+      await Promise.allSettled([
         fs.rm(workDir, { recursive: true, force: true }),
         fs.rm(mergedDir, { recursive: true, force: true }),
       ])
