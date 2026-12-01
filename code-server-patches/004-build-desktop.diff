@@ -1,6 +1,21 @@
 Extend the code-server build to also produce a desktop version of VS Code,
 which we use for testing.
+Unconditionally skips the Node.js compile cache step. This step launches the built Electron app, which the builder image cannot run.
 ==========================================================================
+diff --git a/lib/vscode/build/gulpfile.vscode.ts b/lib/vscode/build/gulpfile.vscode.ts
+index 0256e9e..301f7c0 100644
+--- a/lib/vscode/build/gulpfile.vscode.ts
++++ b/lib/vscode/build/gulpfile.vscode.ts
+@@ -612,9 +612,6 @@ BUILD_TARGETS.forEach(buildTarget => {
+ 		if (platform === 'win32') {
+ 			packageTasks.push(patchWin32DependenciesTask(destinationFolderName));
+ 		}
+-		if (shouldGenerateNodeCompileCache(platform, arch, product)) {
+-			packageTasks.push(generateNodeCompileCacheTask(platform, destinationFolderName));
+-		}
+ 
+ 		const vscodeTaskCI = task.define(`vscode${dashed(platform)}${dashed(arch)}${dashed(minified)}-ci`, task.series(...packageTasks));
+ 		task.task(vscodeTaskCI);
 diff --git a/ci/build/build-vscode.sh b/ci/build/build-vscode.sh
 index 871a801a..a6728b03 100755
 --- a/ci/build/build-vscode.sh
