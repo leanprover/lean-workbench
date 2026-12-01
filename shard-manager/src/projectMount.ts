@@ -27,10 +27,12 @@ export class ProjectMountHandle implements AsyncDisposable {
     const { mergedDir, workDir } = this.overlay
     try {
       await execFileAsync('umount', [mergedDir])
-      await Promise.all([
+      const tasks = [
         fs.rm(workDir, { recursive: true, force: true }),
         fs.rm(mergedDir, { recursive: true, force: true }),
-      ])
+      ]
+      await Promise.allSettled(tasks) // make sure all tasks complete
+      await Promise.all(tasks) // but throw if any throw
     } catch (e) {
       console.error(`[ProjectMountHandle] failed to tear down overlay '${mergedDir}': ${String(e)}`)
     }

@@ -120,10 +120,6 @@ const killSession = t.procedure
         console.warn(`Tried to kill nonexistent editor session (ID ${sessionId})`)
         return null
       }
-      vscServers.set(
-        projectId,
-        projectSessions.filter(s => s !== session),
-      )
       await session[Symbol.asyncDispose]()
       return null
     }),

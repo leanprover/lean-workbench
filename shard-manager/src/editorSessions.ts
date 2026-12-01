@@ -18,18 +18,21 @@ export async function ensureSession(
 ): Promise<string> {
   const projectSessions = vscServers.get(project.id) ?? []
   let vscServer = projectSessions.find(s => s.viewer.id === viewer.id)
-  if (!vscServer) {
+  if (vscServer) {
+    await vscServer.started
+  } else {
     await using stack = new AsyncDisposableStack()
 
     // Suffices to put `vscServer` on the stack:
     // all other resources are added as disposables to `vscServer`.
-    vscServer = stack.use(new VscodeServerHandle(viewer, owner, project))
-    vscServer.addDisposable(async () => {
-      vscServers.set(
-        project.id,
-        (vscServers.get(project.id) ?? []).filter(s => s !== vscServer),
-      )
-    })
+    vscServer = stack.use(
+      new VscodeServerHandle(viewer, owner, project, () => {
+        vscServers.set(
+          project.id,
+          (vscServers.get(project.id) ?? []).filter(s => s !== vscServer),
+        )
+      }),
+    )
     // Store before any `await` so that concurrent calls for the same viewer reuse this handle.
     vscServers.set(project.id, [...projectSessions, vscServer])
 
@@ -47,13 +50,13 @@ export async function ensureSession(
     const vscMountLease = await acquireMount()
     vscServer.addDisposable(async () => vscMountLease[Symbol.asyncDispose]())
 
+    await collabServerLease.value.start()
     vscServer.start(vscMountLease.value.bindArgs, collabServerLease.value.socketDir)
-    await Promise.all([collabServerLease.value.start(), vscServer.started])
+    await vscServer.started
 
     // Resources allocated successfully, dispose later when the session actually exits.
     stack.move()
   }
 
-  await vscServer.started
   return vscServer.vscodeIframeSrc
 }
