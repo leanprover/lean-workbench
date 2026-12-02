@@ -229,6 +229,7 @@ export async function isAvailableUsername(candidate: string) {
   if (/^auto\d*$/.test(candidateLower)) return false
   if (/^ns\d*$/.test(candidateLower)) return false
   if (/^shard\d*$/.test(candidateLower)) return false
+  if (/^([a-z]+-?)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(candidateLower)) return false
   if (/^worker\d*$/.test(candidateLower)) return false
   if (/^www\d*$/.test(candidateLower)) return false
   return null === (await getDb().user.findUnique({ where: { name: candidate } }))
