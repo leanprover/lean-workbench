@@ -53,8 +53,9 @@ else
     # Dev mode: ${SCRIPT_DIR} is mounted read-only by the host.
     # Make build-time container writes succeed by directing them to a tmpfs.
     # NOTE: also tried a tmpfs overlay on all of ${SCRIPT_DIR};
-    # but inotify events for HMR don't propagate in that case;
-    # and per https://github.com/vercel/next.js/issues/80665, polling doesn't work.
+    # but editing the lower layer of a mounted overlay is undefined behavior
+    # (https://docs.kernel.org/filesystems/overlayfs.html#changes-to-underlying-filesystems),
+    # and in practice inotify events for HMR don't propagate in that case.
     mkdir -p /tmp/workbench.tmpfs
     mountpoint -q /tmp/workbench.tmpfs || mount -t tmpfs tmpfs /tmp/workbench.tmpfs
     for d in node_modules .next; do

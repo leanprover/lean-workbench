@@ -10,7 +10,7 @@ import chokidar from 'chokidar'
 
 const paths =
   process.argv.length < 3
-    ? ['src', 'scripts', 'shared', 'collab-server/src', 'vscode-workbench/src', 'public', 'shard-manager']
+    ? ['shared', 'collab-server/src', 'vscode-workbench/src', 'shard-manager']
     : process.argv.slice(2)
 const hashes = new Map()
 const nudge = async file => {
