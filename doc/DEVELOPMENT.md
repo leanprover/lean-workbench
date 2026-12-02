@@ -69,9 +69,8 @@ sbx ports workbench --publish 43000:3000/tcp4
 After running the makefile targets inside the sandbox (i.e. `make dev`),
 the sandboxed server will be available on the host machine at <http://workbench.localhost:43000>
 
-Hot module reloading won't work correctly if you're making edits outside of the VM.
-Run `npm run nudge` in a separate `sbx` session
-in order to get hot module reloading working correctly.
+The `node --watch` process for the shard manager and `tsc --watch` elsewhere won't work correctly if you're making edits outside of the VM.
+Run `npm run nudge` in a separate `sbx` session if this is an issue.
 
 ## Makefile targets
 

@@ -21,6 +21,10 @@ const nextConfig: NextConfig = {
       ignore: [/^\/api\/auth-vsc\//],
     },
   },
+  watchOptions: {
+    // only poll for dev workflows using Docker Sandbox
+    pollIntervalMs: process.env.SANDBOX_NAME ? 1000 : undefined,
+  },
 }
 
 export default nextConfig
