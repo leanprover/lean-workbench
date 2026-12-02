@@ -26,11 +26,16 @@ export async function ensureSession(
     // Suffices to put `vscServer` on the stack:
     // all other resources are added as disposables to `vscServer`.
     vscServer = stack.use(
-      new VscodeServerHandle(viewer, owner, project, () => {
-        vscServers.set(
-          project.id,
-          (vscServers.get(project.id) ?? []).filter(s => s !== vscServer),
-        )
+      new VscodeServerHandle({
+        viewer,
+        owner,
+        project,
+        removeServerFromMap() {
+          vscServers.set(
+            project.id,
+            (vscServers.get(project.id) ?? []).filter(s => s !== vscServer),
+          )
+        },
       }),
     )
     // Store before any `await` so that concurrent calls for the same viewer reuse this handle.
