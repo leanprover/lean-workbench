@@ -102,7 +102,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
             ))}
           </ul>
 
-          {templates.length > 0 && <NewProjectForm templates={templates} />}
+          {templates.length > 0 && <NewProjectForm templates={templates} existing={userProjects} />}
         </section>
         {otherProjects.length > 0 && cfg.isPublicProjectSharingEnabled && (
           <section>

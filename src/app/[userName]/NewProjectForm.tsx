@@ -1,8 +1,9 @@
 'use client'
 
+import { ALPHANUM_NAME_RE, type BaseProject } from '@leanprover/workbench-shared'
 import friendlyWords from 'friendly-words'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { useServerAction } from '@/lib/client/util'
 import { type TemplateInfo } from '@/lib/server/projectTemplate'
@@ -10,6 +11,7 @@ import { type TemplateInfo } from '@/lib/server/projectTemplate'
 import { createProject } from './actions'
 
 interface NewProjectProps {
+  existing: BaseProject[]
   templates: TemplateInfo[]
 }
 
@@ -22,7 +24,7 @@ function generateSuggestion() {
 export function NewProjectForm(props: NewProjectProps) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const friendlySuggestion = useMemo(() => (open ? generateSuggestion() : ''), [open])
+  const [suggestion, setSuggestion] = useState('')
 
   const [createError, createAction, createPending] = useServerAction(createProject, () => {
     setOpen(false)
@@ -42,15 +44,15 @@ export function NewProjectForm(props: NewProjectProps) {
   return (
     <form action={createAction} className='new-project' style={{ marginTop: 16 }}>
       <div className='template-selector'>
-        <NewProjectSelection {...props} createPending={createPending} />
+        <NewProjectSelection {...props} createPending={createPending} setSuggestion={setSuggestion} />
       </div>
-      <input type='hidden' name='nameSuggestion' value={friendlySuggestion} />
+      <input type='hidden' name='nameSuggestion' value={suggestion} />
       <label style={{ fontSize: '14px' }}>
         Project name (letters, digits, hyphens, underscores)
         <input
           name='projectName'
           type='text'
-          placeholder={friendlySuggestion}
+          placeholder={suggestion}
           maxLength={100}
           disabled={createPending}
           autoFocus
@@ -69,8 +71,28 @@ export function NewProjectForm(props: NewProjectProps) {
   )
 }
 
-function NewProjectSelection(props: NewProjectProps & { createPending: boolean }) {
-  const [chosenTemplate, setChosenTemplate] = useState<string | undefined>(props.templates[0]?.id)
+interface NewProjectSelectionProps extends NewProjectProps {
+  createPending: boolean
+  setSuggestion: (suggestion: string) => void
+}
+
+function NewProjectSelection({ existing, templates, createPending, setSuggestion }: NewProjectSelectionProps) {
+  const [friendlySuggestion] = useState(() => generateSuggestion())
+  const [chosenTemplate, setChosenTemplate] = useState<string | undefined>(templates[0]?.id)
+
+  useEffect(() => {
+    console.log({ friendlySuggestion, existing, chosenTemplate })
+    if (
+      !chosenTemplate ||
+      !chosenTemplate.match(ALPHANUM_NAME_RE) ||
+      existing.some(project => project.name.toLowerCase() === chosenTemplate.toLowerCase())
+    ) {
+      setSuggestion(friendlySuggestion)
+    } else {
+      setSuggestion(chosenTemplate) // only undefined if `chosenTemplate` is
+    }
+  }, [friendlySuggestion, chosenTemplate, existing, setSuggestion])
+
   if (!chosenTemplate) {
     return <>No project templates are available</>
   }
@@ -78,13 +100,13 @@ function NewProjectSelection(props: NewProjectProps & { createPending: boolean }
   return (
     <>
       <input type='hidden' name='template' value={chosenTemplate} />
-      {props.templates.map(t => (
+      {templates.map(t => (
         <button
           key={t.id}
           type='button'
           className={`template-option ${chosenTemplate === t.id ? 'selected' : ''}`}
           onClick={() => setChosenTemplate(t.id)}
-          disabled={props.createPending}
+          disabled={createPending}
         >
           <strong>{t.name}</strong>
           <span>{t.description}</span>
