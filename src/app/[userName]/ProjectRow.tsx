@@ -10,18 +10,29 @@ import { MenuLinkItem } from '@/app/components/MenuLinkItem'
 import { useServerAction } from '@/lib/client/util'
 import { useConfigCtx } from '@/lib/contexts'
 
-import { deleteProject, type ProjectInfo, renameProject, toggleVisibility } from './actions'
+import { deleteProject, renameProject, toggleVisibility } from './actions'
+import { ShowProjectDates } from './ShowProjectDates'
 
-export function ProjectRow({
-  project,
-  username,
-  canPublish,
-}: {
-  project: ProjectInfo
+interface ProjectRowProps {
+  projectId: string
+  name: string
+  isPublic: boolean
   username: string
   /** Whether the project declares a publish manifest; if not, it has no publish page to link to. */
   canPublish: boolean
-}) {
+  createdAt: Date
+  lastAccessed: Date | null
+}
+
+export function ProjectRow({
+  projectId,
+  name,
+  isPublic,
+  username,
+  canPublish,
+  createdAt,
+  lastAccessed,
+}: ProjectRowProps) {
   const router = useRouter()
   const [renaming, setRenaming] = useState(false)
   const cfg = useConfigCtx()
@@ -41,11 +52,11 @@ export function ProjectRow({
     return (
       <form action={renameAction} style={{ display: 'contents' }}>
         <div style={{ overflowX: 'visible', textBox: 'normal' }}>
-          <input type='hidden' name='projectId' value={project.id} />
+          <input type='hidden' name='projectId' value={projectId} />
           <input
             name='name'
             type='text'
-            defaultValue={project.name}
+            defaultValue={name}
             onKeyDown={e => {
               if (e.key === 'Escape') setRenaming(false)
             }}
@@ -78,47 +89,50 @@ export function ProjectRow({
   return (
     <>
       <div>
-        <Link href={`/${username}/${encodeURIComponent(project.name)}/` as Route}>{project.name}</Link>
-        {project.isPublic && (
-          <>
-            {' '}
-            <span
-              role='img'
-              aria-label={projectSharingDescription}
-              title={projectSharingDescription}
-              style={{ cursor: 'default' }}
-            >
-              🌐
-            </span>
-          </>
-        )}
+        <div>
+          <Link href={`/${username}/${encodeURIComponent(name)}/` as Route}>{name}</Link>
+          {isPublic && (
+            <>
+              {' '}
+              <span
+                role='img'
+                aria-label={projectSharingDescription}
+                title={projectSharingDescription}
+                style={{ cursor: 'default' }}
+              >
+                🌐
+              </span>
+            </>
+          )}
+        </div>
+        <ShowProjectDates createdAt={createdAt} lastAccessed={lastAccessed} />
       </div>
       <div className='actions'>
         <MenuTrigger>
           <Button style={{ padding: 5, fontSize: 20 }}>⚙️</Button>
           <Popover className='dropdown-popover' placement='end top' offset={4}>
             <Menu>
-              {(cfg.isPublicProjectSharingEnabled || project.isPublic) && (
+              {(cfg.isPublicProjectSharingEnabled || isPublic) && (
                 <MenuItem
                   onAction={() => {
-                    startTransition(() => visibilityAction({ projectId: project.id, isPublic: !project.isPublic }))
+                    startTransition(() => visibilityAction({ projectId, isPublic: !isPublic }))
                   }}
                   isDisabled={actionPending}
                 >
-                  {project.isPublic ? 'Make private' : 'Make public'}
+                  {isPublic ? 'Make private' : 'Make public'}
                 </MenuItem>
               )}
               {canPublish && (
-                <MenuLinkItem href={`/${username}/${encodeURIComponent(project.name)}/publish`}>Publish</MenuLinkItem>
+                <MenuLinkItem href={`/${username}/${encodeURIComponent(name)}/publish`}>Publish</MenuLinkItem>
               )}
               <MenuItem onAction={() => setRenaming(true)} isDisabled={actionPending}>
                 Rename
               </MenuItem>
-              <MenuItem href={`/${username}/${encodeURIComponent(project.name)}/download`}>Download</MenuItem>
+              <MenuItem href={`/${username}/${encodeURIComponent(name)}/download`}>Download</MenuItem>
               <MenuItem
                 onAction={() => {
-                  if (!confirm(`Delete project "${project.name}"? Project files will be kept.`)) return
-                  startTransition(() => deleteAction({ projectId: project.id }))
+                  if (!confirm(`Delete project "${name}"? Project files will be kept.`)) return
+                  startTransition(() => deleteAction({ projectId }))
                 }}
                 isDisabled={actionPending}
               >
@@ -128,7 +142,7 @@ export function ProjectRow({
           </Popover>
         </MenuTrigger>
       </div>
-      {error && <div style={{ color: '#dc2626', fontSize: 13 }}>{error}</div>}{' '}
+      {error && <div style={{ color: '#dc2626', fontSize: 13 }}>{error}</div>}
     </>
   )
 }

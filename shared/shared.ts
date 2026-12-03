@@ -252,3 +252,39 @@ export async function findSuitableLabelName(raw: string, testIsOk: (str: string)
 
   throw new Error('Unable to find an acceptable identifier')
 }
+
+type HasPerspectives = { perspectives: { lastAccessed: Date | null }[] }
+
+/** Takes two objects with the shape of a project with an optional perspective.
+ * Compares them for a sort by last-accessed-date descending, preferring some date over no date. */
+export function compareLastAccessedDesc(a: HasPerspectives, b: HasPerspectives) {
+  const ta = a.perspectives[0]?.lastAccessed ?? null
+  const tb = b.perspectives[0]?.lastAccessed ?? null
+
+  if (ta === null && tb === null) return 0
+  if (ta === null) return 1
+  if (tb === null) return -1
+  return tb.getTime() - ta.getTime()
+}
+
+const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+const UNITS: [Intl.RelativeTimeFormatUnit, number, number][] = [
+  ['day', 1440, 2880], // With any lower cutoff, 47 hours ago gets printed as "yesterday"
+  ['hour', 60, 70],
+  ['minute', 1, 0],
+]
+
+/** Formats a time in the recent past as a relative time (future times and times more than 10 days ago will get absolute time) */
+export function formatRecentDate(date: Date, now: number): string {
+  const minutes_ago = Math.round((now - date.getTime()) / 60_000)
+  if (minutes_ago < -1 || minutes_ago > 14_400 /* 10 days */) {
+    return date.toLocaleString('en', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' })
+  }
+
+  for (const [unit, size, cutoff] of UNITS) {
+    if (minutes_ago > cutoff) {
+      return rtf.format(-Math.floor(minutes_ago / size), unit)
+    }
+  }
+  return 'just now'
+}
