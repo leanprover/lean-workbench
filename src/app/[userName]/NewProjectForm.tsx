@@ -81,7 +81,6 @@ function NewProjectSelection({ existing, templates, createPending, setSuggestion
   const [chosenTemplate, setChosenTemplate] = useState<string | undefined>(templates[0]?.id)
 
   useEffect(() => {
-    console.log({ friendlySuggestion, existing, chosenTemplate })
     if (
       !chosenTemplate ||
       !chosenTemplate.match(ALPHANUM_NAME_RE) ||
