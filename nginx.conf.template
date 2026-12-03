@@ -43,6 +43,17 @@ http {
         default 1;
     }
 
+    # $disallow_as_unexpected_connection_switch refuses requests to switch protocols (an Upgrade header),
+    # except for websockets that same-origin.
+    map "$http_upgrade\n$http_origin\n$http_host" $disallow_as_unexpected_connection_switch {
+        # Allow "same-origin" websocket upgrades (checks host and port but not scheme)
+        "~*^websocket\nhttps?://([^\n]+)\n\1\z" 0;
+        # Allow requests with no Upgrade header
+        "~^\n" 0;
+        # Reject everything else
+        default 1;
+    }
+
     # Cache for /api/auth-route
     proxy_cache_path /var/cache/nginx_auth_route keys_zone=auth_route_cache:8m;
 
@@ -62,6 +73,11 @@ http {
         # Defends against a family of http splitting attacks.
         if ($uri ~ "[\x00-\x1f\x7f]") {
             return 400;
+        }
+
+        # Reject unexpected protocol-requests (allow same-origin websockets)
+        if ($disallow_as_unexpected_connection_switch) {
+            return 403;
         }
 
         # Restrict content embedding
