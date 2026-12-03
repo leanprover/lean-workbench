@@ -24,6 +24,8 @@ APP_HOST="${APP_BASE_URL#*://}" # your-domain.com:3000/foobar
 APP_HOST="${APP_HOST%%/*}" # your-domain.com:3000
 APP_HOSTNAME="${APP_HOST%%:*}" # your-domain.com
 PUB_HOSTNAME="pub.${APP_HOSTNAME}"
+VIEW_HOSTNAME="view.${APP_HOSTNAME}"
+VIEW_HOSTNAME_RE="${VIEW_HOSTNAME//./\\.}" # for an Nginx regex
 
 # $PUB_HOSTNAME will cause an error in nginx if it's longer than 46 characters.
 # If users encounter this, we can fix it by changing server_names_hash_bucket_size to a larger value, like 128
@@ -93,7 +95,7 @@ trap 'kill $APP_PID $SHARD_MANAGER_PID 2>/dev/null' EXIT
 
 # Prepare Nginx config from template
 mkdir -p "${NGINX_CONF_DIR}"
-export NGINX_PID_PATH NGINX_ERROR_LOG_PATH NGINX_ACCESS_LOG_PATH NGINX_CONF_DIR APP_BASE_URL APP_HOSTNAME PUB_HOSTNAME
+export NGINX_PID_PATH NGINX_ERROR_LOG_PATH NGINX_ACCESS_LOG_PATH NGINX_CONF_DIR APP_BASE_URL APP_HOSTNAME PUB_HOSTNAME VIEW_HOSTNAME VIEW_HOSTNAME_RE
 # shellcheck disable=SC2016 # envsubst requires unexpanded variable names
 envsubst '$NGINX_PID_PATH $NGINX_ERROR_LOG_PATH $NGINX_ACCESS_LOG_PATH $NGINX_CONF_DIR $APP_BASE_URL $APP_HOSTNAME' \
     < "${SCRIPT_DIR}/nginx.conf.template" \
@@ -101,6 +103,8 @@ envsubst '$NGINX_PID_PATH $NGINX_ERROR_LOG_PATH $NGINX_ACCESS_LOG_PATH $NGINX_CO
 
 # shellcheck disable=SC2016 # envsubst requires unexpanded variable names
 envsubst '$PUB_HOSTNAME' < "${SCRIPT_DIR}/nginx-pub.conf.template" > "${NGINX_CONF_DIR}/pub.conf"
+# shellcheck disable=SC2016 # envsubst requires unexpanded variable names
+envsubst '$VIEW_HOSTNAME $VIEW_HOSTNAME_RE $APP_BASE_URL' < "${SCRIPT_DIR}/nginx-view.conf.template" > "${NGINX_CONF_DIR}/view.conf"
 
 # Start Nginx in the background
 nginx -e "${NGINX_ERROR_LOG_PATH}" -c "${NGINX_CONF_DIR}/nginx.conf" &

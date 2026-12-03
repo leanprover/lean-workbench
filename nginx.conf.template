@@ -223,6 +223,11 @@ http {
             return 404;
         }
 
+        # Likewise for perspective origins, whose routes trust X-Perspective-Id.
+        location ^~ /api/perspective-route/ {
+            return 404;
+        }
+
         # All other requests are forwarded to Next.js server.
         location / {
             # TODO: if `_file` is moved to a different origin, this can be set for the full server
@@ -242,4 +247,7 @@ http {
 
     # The publish origin, when one is configured. See `nginx-pub.conf.template`.
     include $NGINX_CONF_DIR/pub.conf;
+
+    # Perspective origins. See `nginx-view.conf.template`.
+    include $NGINX_CONF_DIR/view.conf;
 }

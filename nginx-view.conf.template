@@ -1,0 +1,69 @@
+# Perspective origins: `<perspective id>.$VIEW_HOSTNAME`,
+# each serving one project's app view to one viewer.
+# See `src/lib/server/perspective.ts`.
+
+server {
+    listen 3000;
+    server_name "~^(?<perspective_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.$VIEW_HOSTNAME_RE$";
+
+    # Valid request paths in workbench should never include non-printable characters.
+    # Defends against a family of http splitting attacks.
+    if ($uri ~ "[\x00-\x1f\x7f]") {
+        return 400;
+    }
+
+    # Trades the workbench's single-use token for this origin's cookie.
+    location = /_auth {
+        proxy_pass http://127.0.0.1:3002/api/perspective-route/enter$is_args$args;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Perspective-Id $perspective_id;
+    }
+
+    location = /_workbench.json {
+        proxy_pass http://127.0.0.1:3002/api/perspective-route/workbench-json;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Perspective-Id $perspective_id;
+    }
+
+    # Everything else is a file of the app, from the directory the auth route names.
+    location / {
+        # Serve index.html on directory requests.
+        rewrite ^(.*)/$ $1/index.html last;
+
+        auth_request /_perspective_auth;
+        auth_request_set $app_dir $upstream_http_x_app_dir;
+        error_page 403 = @denied;
+
+        root $app_dir;
+        # The auth route confines $app_dir to the project,
+        # but files below it are the owner's to replace with symlinks at any time.
+        disable_symlinks on;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin always;
+    }
+
+    # Target of `auth_request` above.
+    location = /_perspective_auth {
+        internal;
+
+        proxy_pass http://127.0.0.1:3002/api/perspective-route/auth;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Perspective-Id $perspective_id;
+
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+
+        # Short-lived, so that revoking access or signing out takes effect promptly.
+        proxy_cache auth_route_cache;
+        proxy_cache_key "perspective:$perspective_id:$http_cookie";
+        proxy_cache_valid 200 3s;
+    }
+
+    location @denied {
+        default_type text/html;
+        return 403 '<!doctype html><title>Not signed in to this app</title><p>Open this app from the <a href="$APP_BASE_URL/">Lean Workbench</a>.</p>';
+    }
+}

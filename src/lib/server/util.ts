@@ -50,7 +50,8 @@ export function submitAction<S extends z.ZodType, T = void>(
   }
 }
 
-function canAccessProject(user: User, project: Project) {
+/** Whether `user` may read `project`. */
+export function canAccessProject(user: Pick<User, 'id'>, project: Project) {
   const cfg = getConfig()
   const isOwner = user.id === project.userId
   return isOwner || (cfg.isPublicProjectSharingEnabled && project.isPublic)
