@@ -99,12 +99,13 @@ http {
             auth_request_set $socket_path $upstream_http_x_socket_path;
             proxy_pass http://unix:$socket_path:$request_sub2_uri;
             proxy_http_version 1.1;
-            proxy_set_header Host $http_host;
+            proxy_set_header Host "$APP_HOST";
             # code-server should not get the session cookie
             proxy_set_header Cookie "";
             # code-server rejects websocket connections that aren't from the exact origin it expects
-            # these headers would prevent code-server from comparing against the actual host
+            # these headers could prevent code-server from comparing against the actual host
             proxy_set_header X-Forwarded-Host "";
+            proxy_set_header X-Forwarded-Port "";
             proxy_set_header Forwarded "";
 
             # prevent code-server from setting these headers
