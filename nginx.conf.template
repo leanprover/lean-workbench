@@ -29,6 +29,19 @@ http {
         default "/";
     }
 
+    # $disallow_as_cross_origin_fetch allows us to refuse requests based on fetch metadata
+    # https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Fetch_metadata
+    map "$http_sec_fetch_site $request_method $http_sec_fetch_mode $http_sec_fetch_dest" $disallow_as_cross_origin_fetch {
+        # *Unless* the `Sec-Fetch-Site` is `none` (user-initiated) or `same-origin`, deny by default
+        # An exception to this blanket denial is made if:
+        #  - Request method is GET or HEAD
+        #  - `Sec-Fetch-Mode` indicates that this is normal page navigation
+        #  - `Sec-Fetch-Dest` indicates that the target is a document
+        "~^(same-site|cross-site) (GET|HEAD) navigate document$" 0;
+        "~^(same-site|cross-site) " 1;
+        default 0;
+    }
+
     # Cache for /api/auth-route
     proxy_cache_path /var/cache/nginx_auth_route keys_zone=auth_route_cache:8m;
 
@@ -50,6 +63,10 @@ http {
             return 400;
         }
 
+        # Restrict content embedding
+        add_header Content-Security-Policy "frame-ancestors 'self'" always;
+        add_header Cross-Origin-Resource-Policy same-origin always;
+
         # /_vs/<perspective_id>/* forwards to the VS Code server identified by <perspective_id>,
         # as long as the auth_request accepts the user's session cookie.
         location ~ ^/_vs/(?<perspective_id>[0-9a-f-]+)/.*$ {
@@ -57,6 +74,10 @@ http {
             # these would trip up the map that creates request_sub2_uri.
             if ($request_uri !~ "^/_vs/[0-9a-f-]+/") {
                 return 400;
+            }
+
+            if ($app_refuses_request) {
+                return 403;
             }
 
             # AUTHENTICATION
@@ -81,6 +102,18 @@ http {
             proxy_set_header Host $http_host;
             # code-server should not get the session cookie
             proxy_set_header Cookie "";
+            # code-server rejects websocket connections that aren't from the exact origin it expects
+            # these headers would prevent code-server from comparing against the actual host
+            proxy_set_header X-Forwarded-Host "";
+            proxy_set_header Forwarded "";
+
+            # prevent code-server from setting these headers
+            proxy_hide_header Set-Cookie;
+            proxy_hide_header Cross-Origin-Resource-Policy;
+            proxy_hide_header Access-Control-Allow-Origin;
+            proxy_hide_header Access-Control-Allow-Credentials;
+            # prevent code-server from affecting nginx's behavior
+            proxy_ignore_headers X-Accel-Redirect X-Accel-Expires X-Accel-Limit-Rate X-Accel-Buffering X-Accel-Charset;
 
             # Support WebSocket upgrades
             proxy_set_header Upgrade $http_upgrade;
@@ -90,6 +123,9 @@ http {
             # https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Service-Worker-Allowed
             proxy_hide_header Service-Worker-Allowed;
             add_header Service-Worker-Allowed "/_vs/$perspective_id/";
+            # Using add_header at all drops all server-wide headers, so repeat them
+            add_header Content-Security-Policy "frame-ancestors 'self'" always;
+            add_header Cross-Origin-Resource-Policy same-origin always;
 
             # Recommended by https://coder.com/docs/code-server/guide#using-lets-encrypt-with-nginx
             proxy_set_header Accept-Encoding gzip;
@@ -171,6 +207,11 @@ http {
 
         # All other requests are forwarded to Next.js server.
         location / {
+            # TODO: if `_file` is moved to a different origin, this can be set for the full server
+            if ($disallow_as_cross_origin_fetch) {
+                return 403;
+            }
+
             proxy_pass http://127.0.0.1:3002;
             proxy_http_version 1.1;
             proxy_set_header Host $http_host;
