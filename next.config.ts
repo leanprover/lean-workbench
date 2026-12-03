@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   logging: {
     incomingRequests: {
       // Noisy route - VSC makes a lot of requests.
-      ignore: [/^\/api\/auth-vsc\//],
+      ignore: [/^\/api\/auth-route\/vs$/],
     },
   },
   watchOptions: {
