@@ -24,10 +24,15 @@ APP_HOST="${APP_BASE_URL#*://}" # your-domain.com:3000/foobar
 APP_HOST="${APP_HOST%%/*}" # your-domain.com:3000
 APP_HOSTNAME="${APP_HOST%%:*}" # your-domain.com
 PUB_HOSTNAME="pub.${APP_HOSTNAME}"
+
 # $PUB_HOSTNAME will cause an error in nginx if it's longer than 46 characters.
 # If users encounter this, we can fix it by changing server_names_hash_bucket_size to a larger value, like 128
 if (( ${#APP_HOSTNAME} > 42)); then
     printf "[start.sh] The application hostname, %s, cannot be longer than 42 characters.\n" "$APP_HOSTNAME"
+    exit 1
+fi
+if [[ "$APP_HOSTNAME" =~ [A-Z] ]]; then
+    printf "[start.sh] The application hostname, %s, must be lowercase.\n" "$APP_HOSTNAME"
     exit 1
 fi
 
