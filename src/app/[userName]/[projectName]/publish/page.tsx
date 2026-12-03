@@ -41,7 +41,8 @@ export default async function PublishPage({ params: params_ }: { params: Promise
   // A project that declares no manifest has no publishing interface at all.
   if (manifest.type === 'missing') notFound()
   const publications = await getDb().publication.findMany({ where: { projectId: project.id } })
-  const publishable = manifest.type === 'declared' ? manifest.views.filter(v => 'error' in v || v.plan) : []
+  const publishable =
+    manifest.type === 'declared' ? manifest.views.filter(v => 'error' in v || v.type === 'published') : []
 
   const publicationFor = (kind: string): PublicationInfo | undefined => {
     const publication = publications.find(p => p.kind === kind)
