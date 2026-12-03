@@ -52,7 +52,7 @@ as well as the **local address and port** on which the Workbench HTTP server sho
 The **wildcard URL** `https://*.lean.math.uni.edu` should resolve to the same machine.
 
 > [!IMPORTANT]
-> Whatever terminates HTTPS in front of the Workbench must send the actual requested public hostname in the `Host` header that it forwards to Workbench.
+> Whatever terminates HTTPS in front of the Workbench must send the requested public hostname (including the port if it's not 80 for http or 443 for https) in the `Host` header that it forwards to Workbench.
 > Workbench needs to know if a request was made to `your-domain.com`, to `pub.your-domain.com`, or to `session-2e39443c-42fa-40ad-8bed-2ce26aaf5945.your-domain.com`.
 
 Workflows for two common cases are described below.
@@ -137,8 +137,8 @@ Nginx terminates SSL and forwards HTTP traffic to the Workbench via local loopba
       location / {
          proxy_pass http://127.0.0.1:8080;
          proxy_http_version 1.1;
-         proxy_set_header Host              $host;
-         proxy_set_header X-Forwarded-Host  $host;
+         proxy_set_header Host              $http_host;
+         proxy_set_header X-Forwarded-Host  $http_host;
          proxy_set_header X-Forwarded-Proto $scheme;
          proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
 
@@ -305,6 +305,7 @@ See [doc/DEVELOPMENT.md](doc/DEVELOPMENT.md).
    The wildcard domain and TLS certificate should replace the `pub.your-domain.com` domain and TLS certificate for now.
    If you are upgrading an existing installation that uses `certbot`, we recommend removing certificates and rebuilding the network setup according to our setup instructions.
  - Lean Workbench no longer supports running from an IP address.
+ - If you are operating Lean Workbench on a non-standard port, you need to ensure that the `Host` header that reaches Workbench includes the port.
 
 Please reach out to us via Lean Zulip if you encounter any of these issues.
 
