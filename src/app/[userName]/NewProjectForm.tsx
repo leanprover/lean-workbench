@@ -31,7 +31,7 @@ export function NewProjectForm(props: NewProjectProps) {
     router.refresh()
     startTransition(() => {
       setOpen(false)
-      router.push(`/${props.userName}/${name}`)
+      router.push(`/${props.userName}/${encodeURIComponent(name)}`)
     })
   })
 
