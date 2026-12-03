@@ -7,7 +7,7 @@ import z from 'zod'
 import { getConfig, isPublishingEnabled } from '@/lib/server/config'
 import { deletePublications, startPublish } from '@/lib/server/publish'
 import { requireProjectOwner, serverAction, submitAction } from '@/lib/server/util'
-import { detectViews } from '@/lib/server/views'
+import { detectViews, versoPlan } from '@/lib/server/views'
 import { type ActionResponse } from '@/lib/util'
 
 const zPublishTarget = z.object({
@@ -30,9 +30,9 @@ export const startPublishing = submitAction(
     const view = manifest.views.find(v => v.id === kind)
     if (!view) return { error: `This project does not declare a '${kind}' view.` }
     if ('error' in view) return { error: view.error }
-    if (!view.plan) return { error: `The '${kind}' view is not published.` }
+    if (view.id !== 'verso') return { error: `The '${kind}' view is not published.` }
 
-    return startPublish(owner, project, kind, view.plan)
+    return startPublish(owner, project, kind, versoPlan(view.config))
   },
 )
 
