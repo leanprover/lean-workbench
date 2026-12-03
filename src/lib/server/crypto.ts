@@ -2,16 +2,15 @@ import 'server-only'
 
 import crypto from 'node:crypto'
 
-import { getConfig } from '@/lib/server/config'
-
-function secret(): string {
-  const secret = getConfig().authSessionSecret
-  if (!secret) throw new Error('authSessionSecret is not set')
-  return secret
-}
+import { getAuthSessionSecret } from '@/lib/server/config'
 
 function hmac(domain: string, payload: string): string {
-  return crypto.createHmac('sha256', secret()).update(domain).update(':').update(payload).digest('base64url')
+  return crypto
+    .createHmac('sha256', getAuthSessionSecret())
+    .update(domain)
+    .update(':')
+    .update(payload)
+    .digest('base64url')
 }
 
 /** Creates a sealed package containing the payload and a HMAC ensuring that the server created the payload.
