@@ -96,6 +96,7 @@ const ensureSession = t.procedure
         viewer: zBaseUser,
         owner: z.object({ id: z.string(), name: z.string() }),
         project: zBaseProject,
+        perspectiveId: z.uuidv4(),
         packageSets: z.array(z.string()),
       }),
     ),
@@ -103,8 +104,8 @@ const ensureSession = t.procedure
   .output(reportingParse(z.object({ iframeUrl: z.string() })))
   .mutation(opts =>
     trackMutation(async () => {
-      const { viewer, owner, project, packageSets } = opts.input
-      return { iframeUrl: await ensureSessionImpl(viewer, owner, project, packageSets) }
+      const { viewer, owner, project, packageSets, perspectiveId } = opts.input
+      return { iframeUrl: await ensureSessionImpl(viewer, owner, project, packageSets, perspectiveId) }
     }),
   )
 
@@ -115,7 +116,7 @@ const killSession = t.procedure
     trackMutation(async () => {
       const { projectId, perspectiveId } = opts.input
       const projectSessions = vscServers.get(projectId) ?? []
-      const session = projectSessions.find(s => s.uuid === perspectiveId)
+      const session = projectSessions.find(s => s.perspectiveId === perspectiveId)
       if (!session) {
         console.warn(`Tried to kill nonexistent editor session (ID ${perspectiveId})`)
         return null
@@ -131,7 +132,7 @@ const getSocketPath = t.procedure
   .output(reportingParse(z.object({ socketPath: z.string(), viewerId: zUserId }).nullable()))
   .query(async opts => {
     for (const servers of vscServers.values()) {
-      const s = servers.find(s => s.uuid === opts.input.perspectiveId)
+      const s = servers.find(s => s.perspectiveId === opts.input.perspectiveId)
       if (s) return { socketPath: s.socketPath, viewerId: s.viewer.id }
     }
     return null
@@ -145,7 +146,7 @@ const listSessions = t.procedure
           projectId: zProjectId,
           servers: z.array(
             z.object({
-              uuid: z.uuidv4(),
+              perspectiveId: z.uuidv4(),
               viewer: z.object({ id: zUserId, name: zUserName }),
               createdAt: z.iso.datetime(),
             }),

@@ -34,11 +34,12 @@ model User {
   accounts      Account[]
 
   // Workbench-specific fields
-  displayName String?
-  isAdmin     Boolean   @default(false)
+  displayName  String?
+  isAdmin      Boolean              @default(false)
   /// Projects owned by this user.
   /// TODO: The user may also have read/write access to other users' projects.
-  projects    Project[]
+  projects     Project[]
+  perspectives ProjectPerspective[]
 
   @@map("user")
 }
@@ -104,20 +105,21 @@ model Verification {
 
 model Project {
   /// 128-bit UUIDv4.
-  id           String              @id
+  id           String               @id
   /// Project's owner.
-  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId       String
   /// `COLLATE NOCASE` in migration.sql; see `User.name`.
   name         String
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @default(now()) @updatedAt
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @default(now()) @updatedAt
   /// Which template the project was created from.
   template     String
-  isPublic     Boolean             @default(false)
+  isPublic     Boolean              @default(false)
   packageSets  ProjectPackageSet[]
   /// Artifacts built from this project and served from the publish origin.
   publications Publication[]
+  perspectives ProjectPerspective[]
 
   @@unique([userId, name])
   @@map("project")
@@ -150,6 +152,23 @@ model ProjectPackageSet {
 
   @@id([projectId, packageSet])
   @@map("project_package_set")
+}
+
+/// Each user viewing a project gets a "perspective" on that project
+/// "Perspective" is not a user-facing concept:
+/// a perspective ID should be presented to a user as a (vscode) session id or just as a generic identifier
+model ProjectPerspective {
+  id           String    @id
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId    String
+  viewer       User      @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+  viewerId     String
+  createdAt    DateTime  @default(now())
+  lastAccessed DateTime?
+
+  @@unique([projectId, viewerId])
+  @@index([viewerId])
+  @@map("project_perspective")
 }
 
 /// GitHub accounts allowed to register in `restricted` registration mode.

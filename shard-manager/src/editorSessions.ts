@@ -15,6 +15,7 @@ export async function ensureSession(
   owner: { id: string; name: string },
   project: BaseProject,
   packageSets: string[],
+  perspectiveId: string,
 ): Promise<string> {
   const projectSessions = vscServers.get(project.id) ?? []
   let vscServer = projectSessions.find(s => s.viewer.id === viewer.id)
@@ -30,6 +31,7 @@ export async function ensureSession(
         viewer,
         owner,
         project,
+        perspectiveId,
         removeServerFromMap() {
           vscServers.set(
             project.id,
