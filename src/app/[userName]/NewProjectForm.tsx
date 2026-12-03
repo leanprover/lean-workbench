@@ -3,7 +3,7 @@
 import { ALPHANUM_NAME_RE } from '@leanprover/workbench-shared'
 import friendlyWords from 'friendly-words'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { startTransition, useEffect, useState } from 'react'
 
 import { useServerAction } from '@/lib/client/util'
 import { type TemplateInfo } from '@/lib/server/projectTemplate'
@@ -11,6 +11,7 @@ import { type TemplateInfo } from '@/lib/server/projectTemplate'
 import { createProject } from './actions'
 
 interface NewProjectProps {
+  userName: string
   existing: string[]
   templates: TemplateInfo[]
 }
@@ -26,9 +27,12 @@ export function NewProjectForm(props: NewProjectProps) {
   const [open, setOpen] = useState(false)
   const [suggestion, setSuggestion] = useState('')
 
-  const [createError, createAction, createPending] = useServerAction(createProject, () => {
-    setOpen(false)
+  const [createError, createAction, createPending] = useServerAction(createProject, ({ name }) => {
     router.refresh()
+    startTransition(() => {
+      setOpen(false)
+      router.push(`/${props.userName}/${encodeURIComponent(name)}`)
+    })
   })
 
   if (!open) {
