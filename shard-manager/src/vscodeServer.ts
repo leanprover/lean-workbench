@@ -329,7 +329,13 @@ export class VscodeServerHandle implements AsyncDisposable {
           if (!(await fs.lstat(tmpSocketPath)).isSocket()) {
             throw new Error(`expected socket was not a socket: ${tmpSocketPath}`)
           }
+
           // Now that we know it's a socket (and therefore not a symlink), make it visible to nginx
+          if (this.disposing) {
+            // ...so long as this session hasn't already been killed
+            await fs.rm(tmpSocketPath, { force: true })
+            throw new Error(`Unable to set up session socket, vscode server session was killed early`)
+          }
           await fs.rename(tmpSocketPath, this.socketPath)
 
           await waitForSocket(this.socketPath)
