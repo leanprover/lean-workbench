@@ -1,6 +1,6 @@
 'use client'
 
-import { ALPHANUM_NAME_RE, type BaseProject } from '@leanprover/workbench-shared'
+import { ALPHANUM_NAME_RE } from '@leanprover/workbench-shared'
 import friendlyWords from 'friendly-words'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -11,7 +11,7 @@ import { type TemplateInfo } from '@/lib/server/projectTemplate'
 import { createProject } from './actions'
 
 interface NewProjectProps {
-  existing: BaseProject[]
+  existing: string[]
   templates: TemplateInfo[]
 }
 
@@ -84,7 +84,7 @@ function NewProjectSelection({ existing, templates, createPending, setSuggestion
     if (
       !chosenTemplate ||
       !chosenTemplate.match(ALPHANUM_NAME_RE) ||
-      existing.some(project => project.name.toLowerCase() === chosenTemplate.toLowerCase())
+      existing.some(projectName => projectName.toLowerCase() === chosenTemplate.toLowerCase())
     ) {
       setSuggestion(friendlySuggestion)
     } else {
