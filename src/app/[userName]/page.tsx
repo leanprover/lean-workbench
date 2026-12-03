@@ -8,7 +8,7 @@ import { requireAuth } from '@/lib/server/auth'
 import { getConfig, isPublishingEnabled } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
 import { listTemplates } from '@/lib/server/projectTemplate'
-import { hasPublishManifest } from '@/lib/server/views'
+import { declaresApp, hasPublishManifest, viewPath } from '@/lib/server/views'
 
 import { NewProjectForm } from './NewProjectForm'
 import { ProjectRow } from './ProjectRow'
@@ -57,10 +57,14 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
         })
       )
         .sort(compareLastAccessedDesc)
-        .map(async p => ({
-          ...p,
-          canPublish: canPublishHere && (await hasPublishManifest(getProjectDir(user, p.id))),
-        })),
+        .map(async p => {
+          const projectDir = getProjectDir(user, p.id)
+          return {
+            ...p,
+            canPublish: canPublishHere && (await hasPublishManifest(projectDir)),
+            appUrl: (await declaresApp(projectDir)) ? viewPath(user.name, p.name, 'app') : undefined,
+          }
+        }),
     ),
     db.projectPerspective.findMany({
       where: {
@@ -87,7 +91,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
             <p className='empty'>No projects yet.{templates.length > 0 && ' Create one below.'}</p>
           )}
           <ul className='action-list'>
-            {userProjects.map(({ id, name, isPublic, canPublish, createdAt, perspectives }) => (
+            {userProjects.map(({ id, name, isPublic, canPublish, createdAt, perspectives, appUrl }) => (
               <li key={id}>
                 <ProjectRow
                   projectId={id}
@@ -97,6 +101,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
                   canPublish={canPublish}
                   createdAt={createdAt}
                   lastAccessed={perspectives[0]?.lastAccessed ?? null}
+                  appUrl={appUrl}
                 />
               </li>
             ))}

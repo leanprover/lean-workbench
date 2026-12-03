@@ -11,6 +11,7 @@ import { useServerAction } from '@/lib/client/util'
 import { useConfigCtx } from '@/lib/contexts'
 
 import { deleteProject, renameProject, toggleVisibility } from './actions'
+import { AppLink } from './AppLink'
 import { ShowProjectDates } from './ShowProjectDates'
 
 interface ProjectRowProps {
@@ -22,6 +23,8 @@ interface ProjectRowProps {
   canPublish: boolean
   createdAt: Date
   lastAccessed: Date | null
+  /** Where the project's app view is, if it declares one. */
+  appUrl?: string
 }
 
 export function ProjectRow({
@@ -32,6 +35,7 @@ export function ProjectRow({
   canPublish,
   createdAt,
   lastAccessed,
+  appUrl,
 }: ProjectRowProps) {
   const router = useRouter()
   const [renaming, setRenaming] = useState(false)
@@ -104,6 +108,7 @@ export function ProjectRow({
               </span>
             </>
           )}
+          <AppLink url={appUrl} />
         </div>
         <ShowProjectDates createdAt={createdAt} lastAccessed={lastAccessed} />
       </div>

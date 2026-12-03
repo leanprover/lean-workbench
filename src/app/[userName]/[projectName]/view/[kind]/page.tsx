@@ -8,6 +8,7 @@ import z from 'zod'
 import { ErrorBox } from '@/app/components/ErrorBox'
 import { requireAuth } from '@/lib/server/auth'
 import { getConfig, isPublishingEnabled } from '@/lib/server/config'
+import { ensurePerspective, mintPerspectiveToken, perspectiveOrigin } from '@/lib/server/perspective'
 import { publicationUrl } from '@/lib/server/publish'
 import { getProjectForViewer } from '@/lib/server/util'
 import { detectViews, VIEWS } from '@/lib/server/views'
@@ -25,7 +26,8 @@ type Params = z.infer<typeof zParams>
 /** Show an alternate view of a workbench project.
  *
  * A published view redirects to the publication on the publish origin.
- * An app view needs an account that can read the project. */
+ * An app view needs an account that can read the project,
+ * and redirects to the viewer's perspective origin for the project. */
 export default async function ViewPage({ params: params_ }: { params: Promise<Params> }) {
   // Reading the project directory is too expensive for prerendering or a <Link> prefetch.
   await connection()
@@ -56,6 +58,7 @@ export default async function ViewPage({ params: params_ }: { params: Promise<Pa
   if (!view) notFound()
   if ('error' in view) return <ErrorBox>{view.error}</ErrorBox>
 
-  // App views are not served yet.
-  notFound()
+  const { id: perspectiveId } = await ensurePerspective(session.user.id, project.id)
+  const token = mintPerspectiveToken({ perspectiveId, sessionId: session.session.id })
+  redirect(`${perspectiveOrigin(perspectiveId)}/_auth?token=${token}` as Route)
 }
