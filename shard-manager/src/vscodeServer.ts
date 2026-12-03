@@ -135,7 +135,8 @@ export class VscodeServerHandle implements AsyncDisposable {
   Bound in the sandbox and writable by sandboxed processes. */
   readonly sandboxSocketDir = `${this.socketDir}sandbox-${this.uuid}/`
   /** Host path to the UDS that the host will connect to.
-   * Not cleaned up, because cleanup might delete a different VscodeServerHandle's UDS. */
+  These are not cleaned up, because cleanup might delete a different VscodeServerHandle's UDS.
+  (The set of socketPaths acts as nginx's persistent map that locates the current code-server process for given  perspectiveId.) */
   readonly socketPath
   /** Host path to the UDS that code-server will create. */
   readonly sandboxSocketPath = `${this.sandboxSocketDir}${VSCODE_SOCKET_FILENAME}`
