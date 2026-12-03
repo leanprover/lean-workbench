@@ -13,12 +13,15 @@ import {
 export class ProjectMountHandle implements AsyncDisposable {
   /** `bwrap` args to bind the project tree, passed to sandboxes that access the project. */
   readonly bindArgs
+  /** `bwrap` args to bind the project tree read-only. */
+  readonly readOnlyBindArgs
   /** Host overlayfs mount backing {@link bindArgs}, torn down on disposal;
    * absent when the project has no package sets. */
   private readonly overlay
 
-  constructor(bindArgs: string[], overlay?: { mergedDir: string; workDir: string }) {
-    this.bindArgs = bindArgs
+  constructor(hostDir: string, sandboxDir: string, overlay?: { mergedDir: string; workDir: string }) {
+    this.bindArgs = ['--bind', hostDir, sandboxDir]
+    this.readOnlyBindArgs = ['--ro-bind', hostDir, sandboxDir]
     this.overlay = overlay
   }
 
@@ -92,7 +95,7 @@ export async function buildProjectMount(
   }
 
   const sandboxProjectDir = bwrapProjectDir(project.name)
-  if (lowerDirs.length === 0) return new ProjectMountHandle(['--bind', projectDir, sandboxProjectDir])
+  if (lowerDirs.length === 0) return new ProjectMountHandle(projectDir, sandboxProjectDir)
 
   // The overlayfs work directory must, per overlayfs requirements,
   // be on the same filesystem as the project directory.
@@ -103,7 +106,7 @@ export async function buildProjectMount(
   await Promise.all([fs.mkdir(mergedDir, { recursive: true }), fs.mkdir(workDir, { recursive: true })])
   const options = `lowerdir=${lowerDirs.join(':')},upperdir=${projectDir},workdir=${workDir}`
   await execFileAsync('mount', ['--types', 'overlay', 'overlay', '--options', options, mergedDir])
-  const handle = new ProjectMountHandle(['--bind', mergedDir, sandboxProjectDir], { mergedDir, workDir })
+  const handle = new ProjectMountHandle(mergedDir, sandboxProjectDir, { mergedDir, workDir })
   // overlayfs silently falls back to a read-only mount if it can't set up its work directory
   // (e.g. when `workDir`'s filesystem doesn't support being an overlayfs upper layer).
   try {

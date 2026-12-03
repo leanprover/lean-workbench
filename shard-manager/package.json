@@ -9,6 +9,10 @@
   "main": "src/export.ts",
   "dependencies": {
     "@leanprover/workbench-shared": "*",
-    "@trpc/server": "^11.29.12"
+    "@trpc/server": "^11.29.12",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
   }
 }
