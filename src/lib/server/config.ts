@@ -60,6 +60,13 @@ export function isPublishingEnabled(cfg: ServerConfig) {
   return !!cfg.isPublishingEnabled
 }
 
+/** The server's secret for signing sessions and capabilities. */
+export function getAuthSessionSecret(): string {
+  const secret = getConfig().authSessionSecret
+  if (!secret) throw new Error('authSessionSecret is not set')
+  return secret
+}
+
 /** Whether GitHub OAuth is set up. */
 export function hasGitHubAuth(cfg: ServerConfig): cfg is ServerConfig & { githubAuth: GitHubAuthConfig } {
   return !!cfg.githubAuth

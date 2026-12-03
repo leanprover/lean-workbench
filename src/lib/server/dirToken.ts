@@ -2,7 +2,7 @@ import 'server-only'
 
 import crypto from 'node:crypto'
 
-import { getConfig } from '@/lib/server/config'
+import { getAuthSessionSecret } from '@/lib/server/config'
 
 /**
  * @module
@@ -19,15 +19,9 @@ import { getConfig } from '@/lib/server/config'
 /** How soon after being minted will the token expire. */
 const TTL_MS = 6 * 60 * 60 * 1000
 
-function secret(): string {
-  const secret = getConfig().authSessionSecret
-  if (!secret) throw new Error('authSessionSecret is not set')
-  return secret
-}
-
 function hmac(payload: string): string {
   return crypto
-    .createHmac('sha256', secret())
+    .createHmac('sha256', getAuthSessionSecret())
     .update('signed-dir:' + payload)
     .digest('hex')
 }
