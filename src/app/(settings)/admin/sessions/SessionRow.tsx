@@ -28,8 +28,8 @@ export function SessionRow({ info }: { info: EditorSessionInfo | UnknownEditorSe
         </div>
       </div>
       <div className='secondary'>
-        <div title={info.sessionId}>
-          <span>UUID {info.sessionId}</span>
+        <div title={info.perspectiveId}>
+          <span>UUID {info.perspectiveId}</span>
         </div>
         <div className='subinfo'>
           <span>
@@ -47,11 +47,7 @@ export function SessionRow({ info }: { info: EditorSessionInfo | UnknownEditorSe
         </div>
       </div>
       <div className='actions'>
-        <button
-          className='delete'
-          disabled={killPending}
-          onClick={() => startTransition(() => killAction({ projectId: info.projectId, sessionId: info.sessionId }))}
-        >
+        <button className='delete' disabled={killPending} onClick={() => startTransition(() => killAction(info))}>
           Kill
         </button>
       </div>

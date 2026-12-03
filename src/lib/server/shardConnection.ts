@@ -15,7 +15,7 @@ import { type User } from './auth'
 import { getDb } from './db'
 
 export interface UnknownEditorSession {
-  sessionId: string
+  perspectiveId: string
   viewerId: string
   viewerUsername: string
   projectId: string
@@ -24,7 +24,7 @@ export interface UnknownEditorSession {
 
 /** Admin-visible information about a running editor session. */
 export interface EditorSessionInfo {
-  sessionId: string
+  perspectiveId: string
   viewerId: string
   viewerUsername: string
   ownerUsername: string
@@ -94,14 +94,14 @@ export class ShardCoordinator {
     return response.iframeUrl
   }
 
-  async killSession(projectId: string, sessionId: string): Promise<void> {
-    await shardConnection.killSession.mutate({ projectId, sessionId })
+  async killSession(projectId: string, perspectiveId: string): Promise<void> {
+    await shardConnection.killSession.mutate({ projectId, perspectiveId })
   }
 
-  /** Return the path to `sessionId`'s VS Code UDS if `userId` is allowed to view it,
+  /** Return the path to `perspectiveId`'s VS Code UDS if `userId` is allowed to view it,
    * else `undefined`. */
-  async socketPathForViewer(userId: string, sessionId: string): Promise<string | undefined> {
-    const response = await shardConnection.getSocketPath.query({ sessionId })
+  async socketPathForViewer(userId: string, perspectiveId: string): Promise<string | undefined> {
+    const response = await shardConnection.getSocketPath.query({ perspectiveId })
     return response?.viewerId === userId ? response.socketPath : undefined
   }
 
@@ -123,7 +123,7 @@ export class ShardCoordinator {
       for (const s of servers) {
         if (project) {
           result.push({
-            sessionId: s.uuid,
+            perspectiveId: s.uuid,
             viewerId: s.viewer.id,
             viewerUsername: s.viewer.name,
             ownerUsername: project.user.name,
@@ -133,7 +133,7 @@ export class ShardCoordinator {
           })
         } else {
           result.push({
-            sessionId: s.uuid,
+            perspectiveId: s.uuid,
             viewerId: s.viewer.id,
             viewerUsername: s.viewer.name,
             projectId,

@@ -50,9 +50,9 @@ http {
             return 400;
         }
 
-        # /_vs/<session_id>/* forwards to the VS Code server identified by <session_id>,
+        # /_vs/<perspective_id>/* forwards to the VS Code server identified by <perspective_id>,
         # as long as the auth_request accepts the user's session cookie.
-        location ~ ^/_vs/(?<session_id>[0-9a-f-]+)/.*$ {
+        location ~ ^/_vs/(?<perspective_id>[0-9a-f-]+)/.*$ {
             # Catch percent-encoded stuff in the first two path components;
             # these would trip up the map that creates request_sub2_uri.
             if ($request_uri !~ "^/_vs/[0-9a-f-]+/") {
@@ -69,7 +69,7 @@ http {
             # this data grants access to all subpaths of this VSC session.
             # (We could extract just the session cookie,
             # but this is simpler and cookies don't change often.)
-            set $auth_route_cache_key "$session_id:$http_cookie";
+            set $auth_route_cache_key "$perspective_id:$http_cookie";
             # `auth_request` does not expand variables, so the URI is fixed;
             # our handler reads the data to verify from X-Auth-URI.
             auth_request /api/auth-route/vs;
@@ -89,7 +89,7 @@ http {
             # Restrict the scope of service workers to a single session
             # https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Service-Worker-Allowed
             proxy_hide_header Service-Worker-Allowed;
-            add_header Service-Worker-Allowed "/_vs/$session_id/";
+            add_header Service-Worker-Allowed "/_vs/$perspective_id/";
 
             # Recommended by https://coder.com/docs/code-server/guide#using-lets-encrypt-with-nginx
             proxy_set_header Accept-Encoding gzip;

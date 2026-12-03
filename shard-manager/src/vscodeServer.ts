@@ -113,6 +113,13 @@ async function waitForSocket(socketPath: string, timeoutMs = 10_000): Promise<vo
 /** Name of the VS Code server UDS file. */
 const VSCODE_SOCKET_FILENAME = 'client.sock'
 
+interface VscodeServerHandleArgs {
+  viewer: BaseUser
+  owner: { id: string; name: string }
+  project: BaseProject
+  removeServerFromMap: () => void
+}
+
 /** Manages a VS Code server instance.
  * Non-reusable; construct a new handle to start a new server. */
 export class VscodeServerHandle implements AsyncDisposable {
@@ -136,12 +143,7 @@ export class VscodeServerHandle implements AsyncDisposable {
    * Called synchronously as the first step in `[Symbol.asyncDispose]`.  */
   readonly removeServerFromMap
 
-  constructor(
-    viewer: BaseUser,
-    owner: { id: string; name: string },
-    project: BaseProject,
-    removeServerFromMap: () => void,
-  ) {
+  constructor({ viewer, owner, project, removeServerFromMap }: VscodeServerHandleArgs) {
     const { promise, resolve, reject } = Promise.withResolvers<void>()
     this.started = promise
     this.resolveStarted = resolve

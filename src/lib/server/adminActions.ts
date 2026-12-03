@@ -71,7 +71,7 @@ export const deleteUser = serverAction(zDeleteUser, async ({ userId }) => {
   const coordinator = getShardCoordinator()
   for (const s of await coordinator.listSessions()) {
     if (s.viewerId === target.id) {
-      await coordinator.killSession(s.projectId, s.sessionId)
+      await coordinator.killSession(s.projectId, s.perspectiveId)
     }
   }
 
@@ -118,13 +118,13 @@ export const updateOAuthConfig = submitAction(zUpdateOAuth, async ({ clientId, c
 
 const zEditorSession = z.object({
   projectId: zProjectId,
-  sessionId: z.uuidv4(),
+  perspectiveId: z.uuidv4(),
 })
 
-export const killEditorSession = serverAction(zEditorSession, async ({ projectId, sessionId }) => {
+export const killEditorSession = serverAction(zEditorSession, async ({ projectId, perspectiveId }) => {
   await requireAdmin()
   const coordinator = getShardCoordinator()
-  await coordinator.killSession(projectId, sessionId)
+  await coordinator.killSession(projectId, perspectiveId)
   return { ok: undefined }
 })
 

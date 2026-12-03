@@ -109,15 +109,15 @@ const ensureSession = t.procedure
   )
 
 const killSession = t.procedure
-  .input(reportingParse(z.object({ projectId: zProjectId, sessionId: z.string() })))
+  .input(reportingParse(z.object({ projectId: zProjectId, perspectiveId: z.string() })))
   .output(reportingParse(z.null()))
   .mutation(opts =>
     trackMutation(async () => {
-      const { projectId, sessionId } = opts.input
+      const { projectId, perspectiveId } = opts.input
       const projectSessions = vscServers.get(projectId) ?? []
-      const session = projectSessions.find(s => s.uuid === sessionId)
+      const session = projectSessions.find(s => s.uuid === perspectiveId)
       if (!session) {
-        console.warn(`Tried to kill nonexistent editor session (ID ${sessionId})`)
+        console.warn(`Tried to kill nonexistent editor session (ID ${perspectiveId})`)
         return null
       }
       await session[Symbol.asyncDispose]()
@@ -127,11 +127,11 @@ const killSession = t.procedure
 
 /** Returns the socket path and viewer associated with a specific session */
 const getSocketPath = t.procedure
-  .input(reportingParse(z.object({ sessionId: z.string() })))
+  .input(reportingParse(z.object({ perspectiveId: z.string() })))
   .output(reportingParse(z.object({ socketPath: z.string(), viewerId: zUserId }).nullable()))
   .query(async opts => {
     for (const servers of vscServers.values()) {
-      const s = servers.find(s => s.uuid === opts.input.sessionId)
+      const s = servers.find(s => s.uuid === opts.input.perspectiveId)
       if (s) return { socketPath: s.socketPath, viewerId: s.viewer.id }
     }
     return null
