@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process'
+import { renameSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import { request } from 'node:http'
 import path from 'node:path'
@@ -336,7 +337,7 @@ export class VscodeServerHandle implements AsyncDisposable {
             await fs.rm(tmpSocketPath, { force: true })
             throw new Error(`Unable to set up session socket, vscode server session was killed early`)
           }
-          await fs.rename(tmpSocketPath, this.socketPath)
+          renameSync(tmpSocketPath, this.socketPath)
 
           await waitForSocket(this.socketPath)
         })(),
