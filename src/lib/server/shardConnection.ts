@@ -54,6 +54,11 @@ const shardConnection = createTRPCClient<ShardManagerAPIRouter>({
   ],
 })
 
+async function packageSetsOf(project: Project): Promise<string[]> {
+  const rows = await getDb().projectPackageSet.findMany({ where: { projectId: project.id } })
+  return rows.map(({ packageSet }) => packageSet)
+}
+
 export class ShardCoordinator {
   /**
    * Lease the project's shared {@link ProjectMountHandle}, building it if none exists.
@@ -64,11 +69,10 @@ export class ShardCoordinator {
    * This can be somewhat simplified if and when publication-building is moved to shards.
    */
   async acquireProjectMount(owner: User, project: Project): Promise<AsyncDisposable & { readonly bindArgs: string[] }> {
-    const packageSets = await getDb().projectPackageSet.findMany({ where: { projectId: project.id } })
     const { leaseId, bindArgs } = await shardConnection.acquireProjectMount.mutate({
       owner,
       project,
-      packageSets: packageSets.map(({ packageSet }) => packageSet),
+      packageSets: await packageSetsOf(project),
     })
 
     return {
@@ -84,14 +88,28 @@ export class ShardCoordinator {
    * Assumes that `viewer` has permissions to view `project`.
    * Returns the path to the corresponding VSCode `iframe`. */
   async ensureSession(viewer: User, owner: User, project: Project, perspectiveId: string): Promise<void> {
-    const packageSets = await getDb().projectPackageSet.findMany({ where: { projectId: project.id } })
     await shardConnection.ensureSession.mutate({
       viewer,
       owner,
       project,
       perspectiveId,
-      packageSets: packageSets.map(({ packageSet }) => packageSet),
+      packageSets: await packageSetsOf(project),
     })
+  }
+
+  /** Starts a Lean language server for `viewer` on `project` owned by `owner`, running in `lakeRoot`,
+   * reusing a current one if one already exists.
+   * Assumes that `viewer` has permissions to view `project`.
+   * Returns the host path of the Unix socket that reaches it. */
+  async ensureLeanLsp(viewer: User, owner: User, project: Project, lakeRoot: string): Promise<string> {
+    const response = await shardConnection.ensureLeanLsp.mutate({
+      viewer,
+      owner,
+      project,
+      packageSets: await packageSetsOf(project),
+      lakeRoot,
+    })
+    return response.socketPath
   }
 
   async killSession(projectId: string, perspectiveId: string): Promise<void> {

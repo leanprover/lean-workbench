@@ -27,6 +27,36 @@ server {
         proxy_set_header X-Perspective-Id $perspective_id;
     }
 
+    # A WebSocket to this perspective's Lean language server.
+    location = /_lsp {
+        auth_request /_perspective_lsp_auth;
+        auth_request_set $socket_path $upstream_http_x_socket_path;
+        error_page 403 = @denied;
+
+        proxy_pass http://unix:$socket_path:/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        # The Lean server should not get the perspective cookie.
+        proxy_set_header Cookie "";
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        # Leave connections open for 24h even if no bytes are sent.
+        proxy_read_timeout 86400;
+    }
+
+    # Target of `auth_request` in /_lsp. Uncached: each connection makes sure a server is running.
+    location = /_perspective_lsp_auth {
+        internal;
+
+        proxy_pass http://127.0.0.1:3002/api/perspective-route/lsp;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Perspective-Id $perspective_id;
+
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+    }
+
     # Everything else is a file of the app, from the directory the auth route names.
     location / {
         # Serve index.html on directory requests.
@@ -42,6 +72,9 @@ server {
         disable_symlinks on;
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy strict-origin always;
+        # Other perspectives' pages are same-site, and the cookie would admit
+        # their `<script src>` and the like.
+        add_header Cross-Origin-Resource-Policy same-origin always;
     }
 
     # Target of `auth_request` above.

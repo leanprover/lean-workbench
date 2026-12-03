@@ -9,6 +9,7 @@ import { initTRPC, TRPCError } from '@trpc/server'
 import { z } from 'zod'
 
 import { ensureSession as ensureSessionImpl } from './editorSessions.ts'
+import { ensureLeanLsp as ensureLeanLspImpl } from './leanLsp.ts'
 import { buildProjectMount, type ProjectMountHandle } from './projectMount.ts'
 import type { RcMapLease } from './rcMap.ts'
 import { mounts, vscServers } from './state.ts'
@@ -110,6 +111,30 @@ const ensureSession = t.procedure
     }),
   )
 
+/**
+ * Ensure a Lean language server runs for `viewer` on `owner/project`, in `lakeRoot`.
+ * Returns the host path of the Unix socket that reaches it.
+ */
+const ensureLeanLsp = t.procedure
+  .input(
+    reportingParse(
+      z.object({
+        viewer: zBaseUser,
+        owner: z.object({ id: z.string(), name: z.string() }),
+        project: zBaseProject,
+        packageSets: z.array(z.string()),
+        lakeRoot: z.string(),
+      }),
+    ),
+  )
+  .output(reportingParse(z.object({ socketPath: z.string() })))
+  .mutation(opts =>
+    trackMutation(async () => {
+      const { viewer, owner, project, packageSets, lakeRoot } = opts.input
+      return { socketPath: await ensureLeanLspImpl(viewer, owner, project, packageSets, lakeRoot) }
+    }),
+  )
+
 const killSession = t.procedure
   .input(reportingParse(z.object({ projectId: zProjectId, perspectiveId: z.string() })))
   .output(reportingParse(z.null()))
@@ -164,6 +189,7 @@ export const shardManagerRouter = t.router({
   acquireProjectMount,
   releaseProjectMount,
   ensureSession,
+  ensureLeanLsp,
   getSocketPath,
   killSession,
   listSessions,
