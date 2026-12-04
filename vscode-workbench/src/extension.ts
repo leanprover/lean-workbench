@@ -1,12 +1,6 @@
 import fs from 'node:fs/promises'
-import path from 'node:path'
 
-import {
-  BWRAP_METADATA_PATH,
-  bwrapProjectDir,
-  type WorkspaceMetadata,
-  zWorkspaceMetadata,
-} from '@leanprover/workbench-shared'
+import { BWRAP_METADATA_PATH, type WorkspaceMetadata, zWorkspaceMetadata } from '@leanprover/workbench-shared'
 import vs from 'vscode'
 
 import { connectToCollabServer } from './collabServer'
@@ -31,36 +25,12 @@ async function readWorkspaceMdata(log: vs.LogOutputChannel): Promise<WorkspaceMe
   return mdata
 }
 
-/** Ensure the project folder is the only open workspace folder.
- * If not, warn the user with an offer to reopen it and return `false`. */
-async function ensureProjectFolderOpen(mdata: WorkspaceMetadata, log: vs.LogOutputChannel): Promise<boolean> {
-  log.debug(`Workspace file: ${JSON.stringify(vs.workspace.workspaceFile)}`)
-  log.debug(`Workspace folders: ${JSON.stringify(vs.workspace.workspaceFolders)}`)
-
-  const expected = bwrapProjectDir(mdata.project.name)
-  if (
-    vs.workspace.workspaceFolders?.length === 1 &&
-    path.resolve(vs.workspace.workspaceFolders[0]!.uri.fsPath) === path.resolve(expected)
-  )
-    return true
-
-  const reopen = 'Open Project Folder'
-  const choice = await vs.window.showErrorMessage(
-    `The project folder ${expected} is not open. Lean Workbench may not function correctly.`,
-    reopen,
-  )
-  if (choice === reopen) await vs.commands.executeCommand('vscode.openFolder', vs.Uri.file(expected))
-  return false
-}
-
 export async function activate(ctx: vs.ExtensionContext) {
   const log = vs.window.createOutputChannel('Lean 4 - Workbench', { log: true })
 
   const mdata = await readWorkspaceMdata(log)
   if (!mdata) return
   log.debug(`Workspace metadata: ${JSON.stringify(mdata)}`)
-
-  if (!(await ensureProjectFolderOpen(mdata, log))) return
 
   // VSCode disposes subscriptions in-order, so push to the front.
   ctx.subscriptions.unshift(
