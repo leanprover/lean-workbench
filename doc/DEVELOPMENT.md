@@ -324,6 +324,50 @@ To test this:
    before resolution in the access phase.
 5. `http://workbench.localhost:3000/alice/basic-book/view/verso` redirects to the publish origin.
 
+## App views
+
+A project can declare an `app` view in `workbench-publish.json`:
+a directory of static files that becomes a page backed by a Lean language server on the project.
+
+```json
+{ "app": { "dir": "web", "lakeRoot": "." } }
+```
+
+`/<user>/<project>/view/app` sends each viewer to their own *perspective origin*,
+`http://<perspective-id>.view.workbench.localhost:3000/`,
+whose subdomain is derived from the project and the viewer
+(`src/lib/server/perspective.ts`, `nginx-view.conf.template`).
+On that origin the page can use
+
+- `/` and below: the files in `dir`;
+- `/_workbench.json`: `{ "rootUri": … }`, where `lake serve` sees `lakeRoot`;
+- `/_lsp`: a WebSocket to the viewer's `lake serve`, one JSON-RPC message per frame.
+
+`lake serve` runs in `lakeRoot` with the project read-only and no network,
+so whatever the page imports must already be built.
+
+### Testing app views
+
+Paste `doc/examples/app/` into a project made from the basic template
+as its README says, run `lake build` in the editor's terminal,
+and log in at `http://workbench.localhost:3000` as the project's owner.
+
+1. The project list shows an **App** link beside the project.
+   It lands on the perspective origin with no token in the address bar,
+   and checking `#check double 21` shows `double 21 : Nat`.
+2. In devtools, no better-auth session cookie is sent to the perspective origin.
+3. Revisiting the `/_auth?token=…` URL from history says the link has expired.
+   A private window opened straight at the perspective origin
+   gets the page saying to open the app from the workbench.
+4. Make the project public and open its app as another user:
+   the perspective origin differs from the owner's.
+   Make it private again, and that user's next request is refused within a few seconds.
+5. Signing out of the workbench ends the perspective within a few seconds.
+6. `#eval IO.FS.writeFile "x" ""` fails, and the project gains no file `x`.
+7. Opening the app in a second tab disconnects the first with code 4000.
+8. In devtools on another origin, `new WebSocket('ws://<perspective origin>/_lsp')`
+   is refused, since its `Origin` is not the perspective's.
+
 ---
 
 ## Security considerations

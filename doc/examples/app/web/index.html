@@ -1,0 +1,110 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Hello, Lean</title>
+<style>
+  body {
+    font:
+      15px system-ui,
+      sans-serif;
+    max-width: 40rem;
+    margin: 2rem auto;
+    padding: 0 1rem;
+  }
+  textarea {
+    font: 15px monospace;
+    width: 70%;
+  }
+  pre {
+    background: #f4f4f4;
+    padding: 0.5rem;
+    white-space: pre-wrap;
+  }
+  .error {
+    color: #b00020;
+  }
+</style>
+<h1>Hello, Lean</h1>
+<p>Status: <span id="status">connecting…</span></p>
+<form id="form">
+  <textarea id="commands" rows="4" autofocus>#check double 21</textarea>
+  <br />
+  <button>Check</button>
+</form>
+<pre id="output"></pre>
+<script>
+  const $ = id => document.getElementById(id)
+  const setStatus = text => ($('status').textContent = text)
+
+  /** One JSON-RPC message per WebSocket frame, in both directions. */
+  function connect(url) {
+    const ws = new WebSocket(url)
+    const pending = new Map()
+    const handlers = {}
+    let nextId = 0
+    ws.onmessage = e => {
+      const msg = JSON.parse(e.data)
+      if (msg.id !== undefined && msg.method) {
+        // A request from the server, e.g. to register capabilities. Accept it.
+        ws.send(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: null }))
+      } else if (msg.id !== undefined) {
+        pending.get(msg.id)?.(msg)
+        pending.delete(msg.id)
+      } else {
+        handlers[msg.method]?.(msg.params)
+      }
+    }
+    return {
+      ws,
+      handlers,
+      request: (method, params) =>
+        new Promise(resolve => {
+          pending.set(nextId, resolve)
+          ws.send(JSON.stringify({ jsonrpc: '2.0', id: nextId++, method, params }))
+        }),
+      notify: (method, params) => ws.send(JSON.stringify({ jsonrpc: '2.0', method, params })),
+    }
+  }
+
+  async function main() {
+    const { rootUri } = await (await fetch('/_workbench.json')).json()
+    const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
+    const lsp = connect(`${scheme}://${location.host}/_lsp`)
+
+    lsp.ws.onclose = e => {
+      // 4000: this app was opened in another tab, which now holds the Lean server.
+      setStatus(`disconnected (${e.code}${e.reason ? `: ${e.reason}` : ''})`)
+    }
+    await new Promise(resolve => lsp.ws.addEventListener('open', resolve))
+    setStatus('starting Lean…')
+    await lsp.request('initialize', { processId: null, rootUri, capabilities: {} })
+    lsp.notify('initialized', {})
+    setStatus('ready')
+
+    const uri = `${rootUri}/Scratch.lean`
+    let version = 0
+    lsp.handlers['textDocument/publishDiagnostics'] = ({ uri: u, diagnostics }) => {
+      if (u !== uri) return
+      $('output').replaceChildren(
+        ...diagnostics.map(d => {
+          const line = document.createElement('div')
+          if (d.severity === 1) line.className = 'error'
+          line.textContent = d.message
+          return line
+        }),
+      )
+    }
+
+    $('form').onsubmit = e => {
+      e.preventDefault()
+      const text = `import Hello\n\n${$('commands').value}\n`
+      $('output').textContent = 'checking…'
+      if (version++ === 0) {
+        lsp.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'lean4', version, text } })
+      } else {
+        lsp.notify('textDocument/didChange', { textDocument: { uri, version }, contentChanges: [{ text }] })
+      }
+    }
+  }
+
+  main().catch(e => setStatus(`failed: ${e}`))
+</script>
