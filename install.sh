@@ -122,10 +122,10 @@ do_install() {
 
   # The app expects baseUrl to be an HTTP(S) origin: scheme, hostname, optional port (see zServerConfig).
   # The restricted character set here keeps the config.json below as valid JSON.
-  if ! [[ "$URL" =~ ^https?://[a-z0-9._-]{1,42}(:[1-9][0-9]+)?$ ]]; then
+  if ! [[ "$URL" =~ ^https?://[a-z0-9.-]{1,42}(:[1-9][0-9]*)?$ ]]; then
     error "Invalid URL \"$URL\". Expected an alphanumeric, lowercase HTTP(S) URL (optionally with a port), e.g. \"https://your-domain.com\". The hostname cannot be longer than 42 characters."
   fi
-  if ! [[ "$URL" =~ ^https?://.+\..+$ ]]; then
+  if ! [[ "$URL" =~ [a-z0-9-]\.[a-z][a-z0-9-]*(:[1-9][0-9]*)?$ ]]; then
     error "Invalid \"$URL\". Domain must have two labels (http://workbench.localhost/ or https://example.com/)"
   fi
   if [[ "$URL" =~ ^(https://.*:443|http://.*:80)$ ]]; then
