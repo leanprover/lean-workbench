@@ -35,7 +35,7 @@ async function ensureAdminUserExists() {
   }
 }
 
-export function isHttps(config: ServerConfig) {
+export function isHttps(config: ServerConfig = getConfig()) {
   return config.baseUrl.startsWith('https://')
 }
 
