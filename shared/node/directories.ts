@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { UUID_V4_RE } from '../shared.ts'
+
 // --- Directories ---
 
 export function getDataDir(): string {
@@ -93,4 +95,10 @@ export function getNginxConfDir(): string {
 
 export function getNginxLogDir(): string {
   return process.env.NGINX_LOG_DIR ?? '/var/log/nginx'
+}
+
+export const VSC_SOCKET_BASE_DIR = '/tmp/vsc-sockets/'
+/** Returns a socket path for a validated perspective ID */
+export function vscSocketPath(perspectiveId: string) {
+  return path.join(VSC_SOCKET_BASE_DIR, perspectiveId + '.sock')
 }

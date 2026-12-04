@@ -23,12 +23,6 @@ http {
         '' close;
     }
 
-    # $request_sub2_uri is $request_uri without the first two slashes and path components.
-    map $request_uri $request_sub2_uri {
-        "~^/[^/]+/[^/]+(/.*)$" $1;
-        default "/";
-    }
-
     # $disallow_as_cross_origin_fetch allows us to refuse requests based on fetch metadata
     # https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Fetch_metadata
     map "$http_sec_fetch_site\n$request_method\n$http_sec_fetch_mode\n$http_sec_fetch_dest" $disallow_as_cross_origin_fetch {
@@ -106,7 +100,7 @@ http {
             alias $validated_path;
 
             # SANDBOXING
-            # Same restrictions as on /_vs/, since static assets are also user-authored.
+            # Static assets are user-authored, so get an opaque origin
             add_header Content-Security-Policy "sandbox allow-scripts" always;
             add_header Access-Control-Allow-Origin "*" always;
             add_header Referrer-Policy "strict-origin" always;
@@ -122,7 +116,7 @@ http {
         }
 
         # Validates that a request has the necessary permissions.
-        # Target of `auth_request` in /_file/* and /_vs/* requests.
+        # Target of `auth_request` in /_file/* requests.
         # See https://docs.nginx.com/nginx/admin-guide/security-controls/configuring-subrequest-authentication/.
         location ^~ /api/auth-route/ {
             # Can only be reached by internal requests
@@ -170,4 +164,7 @@ http {
 
     # The publish origin, when one is configured. See `nginx-pub.conf.template`.
     include $NGINX_CONF_DIR/pub.conf;
+
+    # The code-server host origin(s), when one is configured. See `nginx-vsc.conf.template`.
+    include $NGINX_CONF_DIR/vsc.conf;
 }
