@@ -184,12 +184,6 @@ export class VscodeServerHandle implements AsyncDisposable {
     return `vscode-server ${this.perspectiveId} (project ${this.project.id}, viewer ${this.viewer.id}, uuid ${this.uuid})`
   }
 
-  /** Path and query string that should be used to connect to the VSCode web interface. */
-  get vscodeIframeSrc(): string {
-    const params = new URLSearchParams({ folder: bwrapProjectDir(this.project.name) })
-    return `/_vs/${this.perspectiveId}/?${params}`
-  }
-
   /** Signal the server to start.
    * May only be called once.
    * Use {@link started} to wait until startup completes. */
@@ -272,6 +266,8 @@ export class VscodeServerHandle implements AsyncDisposable {
           // Disable proxy routes to forwarded ports
           // https://coder.com/docs/code-server/FAQ#how-do-i-disable-the-proxy
           '--disable-proxy',
+          // Open in the `sandboxProjectDir`, even if that's different from the last opened directory
+          '--ignore-last-opened',
           sandboxProjectDir,
         ],
         // FIXME: pipe into a log file?

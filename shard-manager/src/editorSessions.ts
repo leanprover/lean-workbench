@@ -16,7 +16,7 @@ export async function ensureSession(
   project: BaseProject,
   packageSets: string[],
   perspectiveId: string,
-): Promise<string> {
+): Promise<void> {
   const projectSessions = vscServers.get(project.id) ?? []
   let vscServer = projectSessions.find(s => s.viewer.id === viewer.id)
   if (vscServer) {
@@ -64,6 +64,4 @@ export async function ensureSession(
     // Resources allocated successfully, dispose later when the session actually exits.
     stack.move()
   }
-
-  return vscServer.vscodeIframeSrc
 }

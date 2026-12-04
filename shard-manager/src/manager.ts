@@ -101,11 +101,12 @@ const ensureSession = t.procedure
       }),
     ),
   )
-  .output(reportingParse(z.object({ iframeUrl: z.string() })))
+  .output(reportingParse(z.null()))
   .mutation(opts =>
     trackMutation(async () => {
       const { viewer, owner, project, packageSets, perspectiveId } = opts.input
-      return { iframeUrl: await ensureSessionImpl(viewer, owner, project, packageSets, perspectiveId) }
+      await ensureSessionImpl(viewer, owner, project, packageSets, perspectiveId)
+      return null
     }),
   )
 
