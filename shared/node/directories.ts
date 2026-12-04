@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { UUID_V4_RE } from '../shared.ts'
+
 // --- Directories ---
 
 export function getDataDir(): string {

@@ -20,9 +20,11 @@ if [ -z "$APP_BASE_URL" ]; then
         exit 1
     fi
 fi
+APP_SCHEME="${APP_BASE_URL%%://*}" # http or https
 APP_HOST="${APP_BASE_URL#*://}" # your-domain.com:3000/foobar
 APP_HOST="${APP_HOST%%/*}" # your-domain.com:3000
 APP_HOSTNAME="${APP_HOST%%:*}" # your-domain.com
+APP_HOSTNAME_AS_NGINX_REGEX="${APP_HOSTNAME//./\\.}" # your-domain\.com
 PUB_HOSTNAME="pub.${APP_HOSTNAME}"
 
 # $PUB_HOSTNAME will cause an error in nginx if it's longer than 46 characters.
@@ -93,11 +95,16 @@ trap 'kill $APP_PID $SHARD_MANAGER_PID 2>/dev/null' EXIT
 
 # Prepare Nginx config from template
 mkdir -p "${NGINX_CONF_DIR}"
-export NGINX_PID_PATH NGINX_ERROR_LOG_PATH NGINX_ACCESS_LOG_PATH NGINX_CONF_DIR APP_BASE_URL APP_HOSTNAME PUB_HOSTNAME
+export NGINX_PID_PATH NGINX_ERROR_LOG_PATH NGINX_ACCESS_LOG_PATH NGINX_CONF_DIR APP_BASE_URL APP_HOSTNAME PUB_HOSTNAME APP_SCHEME APP_HOSTNAME_AS_NGINX_REGEX
 # shellcheck disable=SC2016 # envsubst requires unexpanded variable names
 envsubst '$NGINX_PID_PATH $NGINX_ERROR_LOG_PATH $NGINX_ACCESS_LOG_PATH $NGINX_CONF_DIR $APP_BASE_URL $APP_HOSTNAME' \
     < "${SCRIPT_DIR}/nginx.conf.template" \
     > "${NGINX_CONF_DIR}/nginx.conf"
+
+# shellcheck disable=SC2016 # envsubst requires unexpanded variable names
+envsubst '$APP_SCHEME $APP_HOSTNAME_AS_NGINX_REGEX' \
+    > "${NGINX_CONF_DIR}/vsc.conf" \
+    < "${SCRIPT_DIR}/nginx-vsc.conf.template"
 
 # shellcheck disable=SC2016 # envsubst requires unexpanded variable names
 envsubst '$PUB_HOSTNAME' < "${SCRIPT_DIR}/nginx-pub.conf.template" > "${NGINX_CONF_DIR}/pub.conf"

@@ -50,10 +50,19 @@ export function submitAction<S extends z.ZodType, T = void>(
   }
 }
 
-export function canAccessProject(user: { id: string }, project: { userId: string; isPublic: boolean }) {
+export function canAccessProject(user: { id: string }, project: { userId: string; isPublic: boolean }): boolean {
   const cfg = getConfig()
   const isOwner = user.id === project.userId
-  return isOwner || (cfg.isPublicProjectSharingEnabled && project.isPublic)
+  return isOwner || (!!cfg.isPublicProjectSharingEnabled && project.isPublic)
+}
+
+/** Check that a perspective is associated with a user, and that the user can access the project with that perspective */
+export async function isPerspectiveValidForUser(userId: string, perspectiveId: string) {
+  const perspective = await getDb().projectPerspective.findUnique({
+    where: { id: perspectiveId },
+    select: { viewerId: true, project: { select: { userId: true, isPublic: true } } },
+  })
+  return perspective?.viewerId === userId && canAccessProject({ id: userId }, perspective.project)
 }
 
 /**
