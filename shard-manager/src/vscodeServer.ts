@@ -266,6 +266,8 @@ export class VscodeServerHandle implements AsyncDisposable {
           // Disable proxy routes to forwarded ports
           // https://coder.com/docs/code-server/FAQ#how-do-i-disable-the-proxy
           '--disable-proxy',
+          // Open in the `sandboxProjectDir`, even if that's different from the last opened directory
+          '--ignore-last-opened',
           sandboxProjectDir,
         ],
         // FIXME: pipe into a log file?

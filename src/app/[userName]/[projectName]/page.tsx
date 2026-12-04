@@ -1,4 +1,4 @@
-import { bwrapProjectDir, zProjectName, zUserName } from '@leanprover/workbench-shared'
+import { zProjectName, zUserName } from '@leanprover/workbench-shared'
 import { notFound } from 'next/navigation'
 import { connection } from 'next/server'
 import z from 'zod'
@@ -44,11 +44,5 @@ export default async function EditorSession({ params: params_ }: { params: Promi
   await coordinator.ensureSession(session.user, owner, project, perspective.id)
 
   // TODO: VSC should be sandboxed but can't be opaque-origin: need a subdomain.
-  return (
-    <iframe
-      id='editor-frame'
-      src={`/_vs/${perspective.id}/?folder=${bwrapProjectDir(project.name)}`}
-      className='editor-session-iframe'
-    />
-  )
+  return <iframe id='editor-frame' src={`/_vs/${perspective.id}/`} className='editor-session-iframe' />
 }
