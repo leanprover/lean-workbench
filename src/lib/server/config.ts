@@ -86,6 +86,9 @@ function loadConfig() {
         `Workbench's base URL requires ${baseUrl.protocol}//subdomain.${baseUrl.host} to also be a valid URL.`,
       )
     }
+    if (!baseUrl.host.match(/\./)) {
+      throw new Error(`Workbench's base URL must contain at least two labels separated by a dot`)
+    }
 
     let migrated = false
     if (config.isPublishingEnabled === undefined) {
