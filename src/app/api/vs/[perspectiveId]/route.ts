@@ -1,6 +1,7 @@
 import { getUserSession } from '@/lib/server/auth'
 import { getConfig } from '@/lib/server/config'
 import { isPerspectiveValidForUser } from '@/lib/server/util'
+import { editorCredentialSetCookie } from '@/lib/server/vscAuth'
 
 /** Redirect the iframe to the correct editor host (TODO: with same-site credentials) */
 export async function GET(_req: Request, context: RouteContext<'/api/vs/[perspectiveId]'>) {
@@ -22,6 +23,7 @@ export async function GET(_req: Request, context: RouteContext<'/api/vs/[perspec
     headers: {
       ...headers,
       Location: url.toString(),
+      'Set-Cookie': editorCredentialSetCookie({ userId: session.user.id, authSessionId: session.session.id }),
     },
   })
 }
