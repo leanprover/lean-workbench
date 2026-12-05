@@ -14,11 +14,11 @@ const zCredential = z.object({
 
 export type EditorCredential = z.infer<typeof zCredential>
 
-export function mintEditorCredential(credential: EditorCredential) {
+function mintEditorCredential(credential: EditorCredential) {
   return sealHmac('vsc-access', credential)
 }
 
-export function verifyEditorCredential(sealed: string): EditorCredential | null {
+function verifyEditorCredential(sealed: string): EditorCredential | null {
   const payload = zCredential.safeParse(unsealHmac('vsc-access', sealed))
   if (!payload.success) return null
   return payload.data
@@ -37,4 +37,16 @@ export function editorCredentialSetCookie(credential: EditorCredential): string 
     'SameSite=Strict',
     ...(isHttps() ? ['Secure'] : []),
   ].join('; ')
+}
+
+/** Return all valid editor credentials stored in cookies */
+export function getValidatedCredentialCookies(cookieHeader: string) {
+  return cookieHeader
+    .split(';')
+    .map(c => c.trim().split('='))
+    .map(([name, payload]) => {
+      if (name !== editorCredentialCookieName()) return null
+      return verifyEditorCredential(payload ?? '')
+    })
+    .filter(cred => cred !== null)
 }
