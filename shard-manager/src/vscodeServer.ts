@@ -19,6 +19,8 @@ import {
   getElanDir,
   getOpenVscodeServerDir,
   isDevMode,
+  VSC_SOCKET_BASE_DIR,
+  vscSocketPath,
   waitForFileToExist,
 } from '@leanprover/workbench-shared/node'
 
@@ -131,7 +133,7 @@ export class VscodeServerHandle implements AsyncDisposable {
   readonly perspectiveId
   /** Host directory in which the host looks for the UDS file.
   Not bound in the sandbox. */
-  readonly socketDir = `/tmp/vsc-sockets/`
+  readonly socketDir = VSC_SOCKET_BASE_DIR
   /** Host directory where the code-server will place the UDS file.
   Bound in the sandbox and writable by sandboxed processes. */
   readonly sandboxSocketDir = `${this.socketDir}sandbox-${this.uuid}/`
@@ -155,7 +157,7 @@ export class VscodeServerHandle implements AsyncDisposable {
     this.resolveStarted = resolve
     this.rejectStarted = reject
     this.perspectiveId = perspectiveId
-    this.socketPath = `${this.socketDir}${this.perspectiveId}.sock`
+    this.socketPath = vscSocketPath(perspectiveId)
     this.viewer = viewer
     this.owner = owner
     this.project = project
