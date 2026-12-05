@@ -43,6 +43,15 @@ export default async function EditorSession({ params: params_ }: { params: Promi
   // may throw to error boundary (e.g. if the project folder isn't accessible)
   await coordinator.ensureSession(session.user, owner, project, perspective.id)
 
-  // TODO: VSC should be sandboxed but can't be opaque-origin: need a subdomain.
-  return <iframe id='editor-frame' src={`/_vs/${perspective.id}/`} className='editor-session-iframe' />
+  // Sandbox options: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox
+  // The sandbox argument is present mostly to restrict allow-top-navigation
+  return (
+    <iframe
+      id='editor-frame'
+      src={`/api/vs/${perspective.id}` /* sets a cookie and navigates to vsc-${perspective.id}.${baseUrl} */}
+      className='editor-session-iframe'
+      sandbox='allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts'
+      allow='clipboard-read; clipboard-write'
+    />
+  )
 }

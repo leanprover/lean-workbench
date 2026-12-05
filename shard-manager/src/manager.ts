@@ -127,18 +127,6 @@ const killSession = t.procedure
     }),
   )
 
-/** Returns the socket path and viewer associated with a specific session */
-const getSocketPath = t.procedure
-  .input(reportingParse(z.object({ perspectiveId: z.string() })))
-  .output(reportingParse(z.object({ socketPath: z.string(), viewerId: zUserId }).nullable()))
-  .query(async opts => {
-    for (const servers of vscServers.values()) {
-      const s = servers.find(s => s.perspectiveId === opts.input.perspectiveId)
-      if (s) return { socketPath: s.socketPath, viewerId: s.viewer.id }
-    }
-    return null
-  })
-
 const listSessions = t.procedure
   .output(
     reportingParse(
@@ -164,7 +152,6 @@ export const shardManagerRouter = t.router({
   acquireProjectMount,
   releaseProjectMount,
   ensureSession,
-  getSocketPath,
   killSession,
   listSessions,
   ensureUserHomeDir,

@@ -81,8 +81,7 @@ export class ShardCoordinator {
 
   /** Starts a session for `viewer` to read/edit `project` owned by `owner`,
    * reusing a current session if one already exists.
-   * Assumes that `viewer` has permissions to view `project`.
-   * Returns the path to the corresponding VSCode `iframe`. */
+   * Assumes that `viewer` has permissions to view `project`. */
   async ensureSession(viewer: User, owner: User, project: Project, perspectiveId: string): Promise<void> {
     const packageSets = await getDb().projectPackageSet.findMany({ where: { projectId: project.id } })
     await shardConnection.ensureSession.mutate({
@@ -96,13 +95,6 @@ export class ShardCoordinator {
 
   async killSession(projectId: string, perspectiveId: string): Promise<void> {
     await shardConnection.killSession.mutate({ projectId, perspectiveId })
-  }
-
-  /** Return the path to `perspectiveId`'s VS Code UDS if `userId` is allowed to view it,
-   * else `undefined`. */
-  async socketPathForViewer(userId: string, perspectiveId: string): Promise<string | undefined> {
-    const response = await shardConnection.getSocketPath.query({ perspectiveId })
-    return response?.viewerId === userId ? response.socketPath : undefined
   }
 
   async ensureHomeDirectory(user: User) {
