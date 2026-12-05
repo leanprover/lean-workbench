@@ -3,7 +3,7 @@ import { getConfig } from '@/lib/server/config'
 import { isPerspectiveValidForUser } from '@/lib/server/util'
 import { editorCredentialSetCookie } from '@/lib/server/vscAuth'
 
-/** Redirect the iframe to the correct editor host (TODO: with same-site credentials) */
+/** Set a same-site cookie and redirect the iframe to the correct editor host */
 export async function GET(_req: Request, context: RouteContext<'/api/vs/[perspectiveId]'>) {
   const headers = { 'Cache-Control': 'no-store' }
   const session = await getUserSession()
@@ -14,8 +14,7 @@ export async function GET(_req: Request, context: RouteContext<'/api/vs/[perspec
     return new Response('Not found', { status: 404, headers })
   }
 
-  const cfg = getConfig()
-  const url = new URL(cfg.baseUrl)
+  const url = new URL(getConfig().baseUrl)
   url.hostname = `vsc-${perspectiveId}.${url.hostname}`
 
   return new Response(null, {
