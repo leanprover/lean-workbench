@@ -8,8 +8,7 @@ import { VscodeServerHandle } from './vscodeServer.ts'
 
 /** Starts a session for `viewer` to read/edit `project` owned by `owner`,
  * reusing a current session if one already exists.
- * Assumes that `viewer` has permissions to view `project`.
- * Returns the path to the corresponding VSCode `iframe`. */
+ * Assumes that `viewer` has permissions to view `project`. */
 export async function ensureSession(
   viewer: BaseUser,
   owner: { id: string; name: string },
