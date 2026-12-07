@@ -14,6 +14,7 @@ import { getConfig } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
 import { readTemplateMetadata } from '@/lib/server/projectTemplate'
 import { deletePublications } from '@/lib/server/publish'
+import { getShardCoordinator } from '@/lib/server/shardConnection'
 import { serverAction, submitAction } from '@/lib/server/util'
 import { type ActionResponse } from '@/lib/util'
 import { type Project } from '@/prisma/generated/client'
@@ -160,6 +161,17 @@ export const toggleVisibility = serverAction(zToggleVisibility, async ({ project
     where: { id: project.id },
     data: { isPublic },
   })
+
+  if (!isPublic) {
+    // Other viewers' open connections outlive the access checks that admitted them.
+    const coordinator = getShardCoordinator()
+    for (const s of await coordinator.listSessions()) {
+      if (s.projectId === project.id && s.viewerId !== project.userId) {
+        await coordinator.killSession(s.projectId, s.perspectiveId)
+      }
+    }
+    await coordinator.stopLeanLsps(project.id, 'revoked', project.userId)
+  }
 
   return { ok: undefined }
 })

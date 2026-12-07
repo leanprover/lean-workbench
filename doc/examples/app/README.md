@@ -11,8 +11,12 @@ replacing its `lakefile.toml`, and keep that project's `lean-toolchain`.
   and opens a scratch document of `import Hello` followed by the commands you enter,
   showing the diagnostics Lean publishes for it.
 - `workbench-publish.json` declares the `app` view, served from `web/`.
+- `workbench-build` is the app's build script.
+  Files pasted into the editor lose their execute bit,
+  so run `chmod +x workbench-build` in its terminal.
 
-The app's Lean server sees the project read-only, so it cannot build anything:
-run `lake build` in the editor's terminal first,
-and again after changing `Hello.lean`.
+The app's Lean server sees the project read-only, so it cannot build anything.
+Build the project first, and again after changing `Hello.lean`,
+with the app's **Build** button on the publish page (the project's ⚙ → **Publish**)
+or with `lake build` in the editor's terminal.
 Then open the project's **App** link from your project list.

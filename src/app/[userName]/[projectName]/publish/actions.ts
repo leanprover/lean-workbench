@@ -5,16 +5,17 @@ import { getProjectDir } from '@leanprover/workbench-shared/node'
 import z from 'zod'
 
 import { getConfig, isPublishingEnabled } from '@/lib/server/config'
-import { deletePublications, startPublish } from '@/lib/server/publish'
+import { deletePublications, startAppBuild, startPublish } from '@/lib/server/publish'
 import { requireProjectOwner, serverAction, submitAction } from '@/lib/server/util'
-import { detectViews } from '@/lib/server/views'
+import { BUILD_SCRIPT_FILE, detectViews, hasBuildScript } from '@/lib/server/views'
 import { type ActionResponse } from '@/lib/util'
 
-const zPublishTarget = z.object({
+const zProjectTarget = z.object({
   userName: zUserName,
   projectName: zProjectName,
-  kind: z.string(),
 })
+
+const zPublishTarget = zProjectTarget.extend({ kind: z.string() })
 
 /** Build and publish one of the project's declared views. */
 export const startPublishing = submitAction(
@@ -42,3 +43,15 @@ export const unpublish = serverAction(zPublishTarget, async ({ userName, project
   await deletePublications({ projectId: project.id, kind })
   return { ok: undefined }
 })
+
+/** Run the project's build script, which builds its app in place. */
+export const startAppBuilding = submitAction(
+  zProjectTarget,
+  async ({ userName, projectName }): Promise<ActionResponse<boolean>> => {
+    const { owner, project } = await requireProjectOwner(userName, projectName)
+    if (!(await hasBuildScript(getProjectDir(owner, project.id)))) {
+      return { error: `This project has no executable ${BUILD_SCRIPT_FILE} at its root.` }
+    }
+    return startAppBuild(owner, project)
+  },
+)

@@ -112,6 +112,12 @@ export class ShardCoordinator {
     return response.socketPath
   }
 
+  /** Stops the Lean language servers serving app views of the project, except `keepViewerId`'s,
+   * telling each connected page `reason`. */
+  async stopLeanLsps(projectId: string, reason: 'rebuilt' | 'revoked', keepViewerId?: string): Promise<void> {
+    await shardConnection.stopLeanLsps.mutate({ projectId, reason, keepViewerId })
+  }
+
   async killSession(projectId: string, perspectiveId: string): Promise<void> {
     await shardConnection.killSession.mutate({ projectId, perspectiveId })
   }

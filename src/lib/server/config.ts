@@ -36,7 +36,7 @@ const zServerConfig = z.object({
   isPublishingEnabled: z.boolean().optional(),
   /** Does this Workbench instance enable users to list projects as 'public' so that they can be viewed and edited by all users? (Default true.) */
   isPublicProjectSharingEnabled: z.boolean().optional(),
-  /** Limit to how many publish builds may be in flight across the whole server. */
+  /** Limit to how many builds, of publications and of apps, may be in flight across the whole server. */
   maxConcurrentPublishBuilds: z.int().positive().default(2),
   /** A pre-generated admin password,
    * changed immediately during initial setup. */

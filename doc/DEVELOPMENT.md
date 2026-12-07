@@ -345,12 +345,18 @@ On that origin the page can use
 
 `lake serve` runs in `lakeRoot` with the project read-only and no network,
 so whatever the page imports must already be built.
+An executable `workbench-build` at the project root builds it in place:
+the publish page's **Build** button runs it in the owner's sandbox,
+and when it succeeds, every Lean server on the app closes its page's socket with code 4001,
+so a reload starts a fresh one against the new build
+(`startAppBuild` in `src/lib/server/publish.ts`).
 
 ### Testing app views
 
 Paste `doc/examples/app/` into a project made from the basic template
-as its README says, run `lake build` in the editor's terminal,
+as its README says, keeping `workbench-build` executable,
 and log in at `http://workbench.localhost:3000` as the project's owner.
+On the publish page (⚙ → **Publish**), the App entry's **Build** succeeds.
 
 1. The project list shows an **App** link beside the project.
    It lands on the perspective origin with no token in the address bar,
@@ -361,12 +367,18 @@ and log in at `http://workbench.localhost:3000` as the project's owner.
    gets the page saying to open the app from the workbench.
 4. Make the project public and open its app as another user:
    the perspective origin differs from the owner's.
-   Make it private again, and that user's next request is refused within a few seconds.
+   Make it private again: that user's open app disconnects with code 4002,
+   and their next request is refused within a few seconds.
 5. Signing out of the workbench ends the perspective within a few seconds.
 6. `#eval IO.FS.writeFile "x" ""` fails, and the project gains no file `x`.
 7. Opening the app in a second tab disconnects the first with code 4000.
 8. In devtools on another origin, `new WebSocket('ws://<perspective origin>/_lsp')`
    is refused, since its `Origin` is not the perspective's.
+9. Change `greet` in `Hello.lean` and press **Build** with the app open:
+   the app's socket closes with code 4001,
+   and after a reload `#eval greet "Alex"` shows the new output.
+10. Remove the execute bit from `workbench-build` (`chmod -x`):
+    the App entry says to add an executable script and offers no **Build** button.
 
 ---
 

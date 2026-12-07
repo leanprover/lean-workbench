@@ -7,10 +7,11 @@ import z from 'zod'
 import { ErrorBox } from '@/app/components/ErrorBox'
 import { getConfig, isPublishingEnabled } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
-import { durablePublicationUrl, publicationUrl, publishTrackingKey } from '@/lib/server/publish'
+import { appBuildTrackingKey, durablePublicationUrl, publicationUrl, publishTrackingKey } from '@/lib/server/publish'
 import { requireProjectOwner } from '@/lib/server/util'
-import { detectViews, PUBLISH_MANIFEST_FILE } from '@/lib/server/views'
+import { BUILD_SCRIPT_FILE, detectViews, hasBuildScript, PUBLISH_MANIFEST_FILE, viewPath } from '@/lib/server/views'
 
+import { AppCard } from './AppCard'
 import { type PublicationInfo, PublishCard } from './PublishCard'
 
 export const instant = false
@@ -29,20 +30,24 @@ export default async function PublishPage({ params: params_ }: { params: Promise
   // Reading the project directory is too expensive for prerendering or a <Link> prefetch.
   await connection()
 
-  if (!isPublishingEnabled(getConfig())) notFound()
-
   const parsed = zParams.safeParse(await params_)
   // 400 would be better, but RSCs can't return a Response and there is no 400 helper in Next.js.
   if (!parsed.success) notFound()
   const { userName, projectName } = parsed.data
 
   const { owner, project } = await requireProjectOwner(userName, projectName)
-  const manifest = await detectViews(getProjectDir(owner, project.id))
+  const projectDir = getProjectDir(owner, project.id)
+  const manifest = await detectViews(projectDir)
   // A project that declares no manifest has no publishing interface at all.
   if (manifest.type === 'missing') notFound()
+  const views = manifest.type === 'declared' ? manifest.views : []
+  const publishingEnabled = isPublishingEnabled(getConfig())
+  const publishable = publishingEnabled ? views.filter(v => v.type === 'published') : []
+  // Apps are built in place, so they need no publishing configuration.
+  const apps = views.filter(v => v.type === 'app')
+  if (!publishingEnabled && apps.length === 0) notFound()
   const publications = await getDb().publication.findMany({ where: { projectId: project.id } })
-  const publishable =
-    manifest.type === 'declared' ? manifest.views.filter(v => 'error' in v || v.type === 'published') : []
+  const buildable = await hasBuildScript(projectDir)
 
   const publicationFor = (kind: string): PublicationInfo | undefined => {
     const publication = publications.find(p => p.kind === kind)
@@ -60,11 +65,25 @@ export default async function PublishPage({ params: params_ }: { params: Promise
 
       {manifest.type === 'invalid' && <ErrorBox>{manifest.error}</ErrorBox>}
 
-      {manifest.type === 'declared' && publishable.length === 0 && (
+      {manifest.type === 'declared' && publishable.length === 0 && apps.length === 0 && (
         <p className='empty'>
           <code>{PUBLISH_MANIFEST_FILE}</code> declares nothing this workbench knows how to publish.
         </p>
       )}
+
+      {apps.map(view => (
+        <AppCard
+          key={view.id}
+          userName={owner.name}
+          projectName={project.name}
+          displayName={view.displayName}
+          detail={'error' in view ? { error: view.error } : { description: view.description }}
+          openUrl={viewPath(owner.name, project.name, view.id)}
+          buildScript={BUILD_SCRIPT_FILE}
+          buildable={buildable}
+          trackingKey={appBuildTrackingKey(project.id)}
+        />
+      ))}
 
       {publishable.map(view => (
         <PublishCard

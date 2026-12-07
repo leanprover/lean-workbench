@@ -22,6 +22,19 @@ const MAX_LAKE_SERVES = 8
  * A page closed this way must not reconnect: it would displace the newer page in turn. */
 const WS_DISPLACED = 4000
 
+/** WebSocket close code sent when the project's app was rebuilt.
+ * A page closed this way should offer to reload, to pick up the new build. */
+const WS_REBUILT = 4001
+
+/** WebSocket close code sent when the viewer lost access to the project. */
+const WS_REVOKED = 4002
+
+/** Why {@link stopLeanLsps} stops servers, and what it tells their pages. */
+const STOP_REASONS = {
+  rebuilt: [WS_REBUILT, 'This app was rebuilt. Reload to use the new build.'],
+  revoked: [WS_REVOKED, 'You no longer have access to this project.'],
+} as const
+
 /** WebSocket close code, from RFC 6455 section 7.4.1. */
 const WS_TRY_AGAIN_LATER = 1013
 
@@ -253,6 +266,12 @@ export class LeanLspHandle implements AsyncDisposable {
     this.disposables.defer(f)
   }
 
+  /** Close the attached socket, if any, with `code` and `reason`, then shut down. */
+  async close(code: number, reason: string): Promise<void> {
+    this.connection?.ws.close(code, reason)
+    await this[Symbol.asyncDispose]()
+  }
+
   /** Shut the endpoint down and release its resources.
    * Repeated calls produce the same promise. Must be invoked after a `start()` failure. */
   async [Symbol.asyncDispose]() {
@@ -269,6 +288,18 @@ export class LeanLspHandle implements AsyncDisposable {
     })()
     await this.disposing
   }
+}
+
+/** Stops the Lean language servers serving app views of `projectId`,
+ * except `keepViewerId`'s, telling each connected page `reason`. */
+export async function stopLeanLsps(
+  projectId: string,
+  reason: keyof typeof STOP_REASONS,
+  keepViewerId?: string,
+): Promise<void> {
+  // Closing a handle removes it from `lspServers` before its first `await`.
+  const handles = (lspServers.get(projectId) ?? []).filter(h => h.viewer.id !== keepViewerId)
+  await Promise.all(handles.map(h => h.close(...STOP_REASONS[reason])))
 }
 
 /** Starts a Lean language server for `viewer` on `project` owned by `owner`,

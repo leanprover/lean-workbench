@@ -112,7 +112,7 @@ export type DeclaredView = {
   /** Manifest key of the declaring {@link ViewDefinition}. */
   id: string
   displayName: string
-} & (({ description: string } & ViewPresentation) | { error: string })
+} & (({ description: string } & ViewPresentation) | { type: ViewDefinition['type']; error: string })
 
 /** What each type of view needs to present a project. */
 type ViewPresentation = { type: 'published'; plan: BuildPlan } | { type: 'app'; config: AppConfig }
@@ -176,6 +176,16 @@ export async function hasPublishManifest(projectDir: string): Promise<boolean> {
   return !!(await fs.lstat(publishManifestPath(projectDir)).catch(() => undefined))
 }
 
+/** The executable at the project root that builds its app, if the owner provides one. */
+export const BUILD_SCRIPT_FILE = 'workbench-build'
+
+/** Whether the project has a {@link BUILD_SCRIPT_FILE} the workbench can run:
+ * an ordinary file with an execute bit set. */
+export async function hasBuildScript(projectDir: string): Promise<boolean> {
+  const stats = await fs.lstat(path.join(projectDir, BUILD_SCRIPT_FILE)).catch(() => undefined)
+  return !!stats?.isFile() && (stats.mode & 0o111) !== 0
+}
+
 /** App-origin path of a project's view. */
 export function viewPath(userName: string, projectName: string, viewId: string) {
   return `/${userName}/${encodeURIComponent(projectName)}/view/${viewId}`
@@ -227,15 +237,15 @@ function detectView(view: ViewDefinition, entry: unknown): DeclaredView {
 }
 
 function resolveView<Config>(
-  view: ViewBase<Config>,
+  view: ViewBase<Config> & { type: ViewDefinition['type'] },
   entry: unknown,
   resolve: (config: Config) => ViewPresentation,
 ): DeclaredView {
-  const { id, displayName } = view
+  const { id, displayName, type } = view
   const config = view.zConfig.safeParse(entry, { reportInput: true })
   if (!config.success) {
     const complaints = config.error.issues.map(issue => describeIssue(id, issue))
-    return { id, displayName, error: `${PUBLISH_MANIFEST_FILE} is ill-formed. ${complaints.join('; ')}` }
+    return { id, displayName, type, error: `${PUBLISH_MANIFEST_FILE} is ill-formed. ${complaints.join('; ')}` }
   }
   return { id, displayName, description: view.describe(config.data), ...resolve(config.data) }
 }
