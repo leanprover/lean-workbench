@@ -8,7 +8,7 @@ import type { ActionResponse } from '@/lib/util'
 import type { Project } from '@/prisma/generated/client'
 
 import { requireAuth, type User } from './auth'
-import { getConfig } from './config'
+import { getConfig, type ServerConfig } from './config'
 import { getDb } from './db'
 
 /** Wrap a server action so that its handler receives only schema-validated input.
@@ -103,4 +103,10 @@ export async function requireProjectOwner(userName: string, projectName: string)
   })
   if (!project) notFound()
   return { owner, project }
+}
+
+export function getVscUrl(perspectiveId: string, config: ServerConfig = getConfig()) {
+  const url = new URL(config.baseUrl)
+  url.hostname = `vsc-${perspectiveId}.${url.hostname}`
+  return url
 }

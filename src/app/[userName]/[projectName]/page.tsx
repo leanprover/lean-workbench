@@ -6,7 +6,7 @@ import z from 'zod'
 import { requireAuth } from '@/lib/server/auth'
 import { getDb } from '@/lib/server/db'
 import { getShardCoordinator } from '@/lib/server/shardConnection'
-import { getProjectForViewer } from '@/lib/server/util'
+import { getProjectForViewer, getVscUrl } from '@/lib/server/util'
 
 export const instant = false
 
@@ -43,6 +43,8 @@ export default async function EditorSession({ params: params_ }: { params: Promi
   // may throw to error boundary (e.g. if the project folder isn't accessible)
   await coordinator.ensureSession(session.user, owner, project, perspective.id)
 
+  const vscUrl = getVscUrl(perspective.id)
+
   // Sandbox options: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox
   // The sandbox argument is present mostly to restrict allow-top-navigation
   // allow-scripts and allow-same-origin are only safe here because we immediately redirect to a different origin
@@ -52,7 +54,7 @@ export default async function EditorSession({ params: params_ }: { params: Promi
       src={`/api/vs/${perspective.id}` /* sets a cookie and navigates to vsc-${perspective.id}.${baseUrl} */}
       className='editor-session-iframe'
       sandbox='allow-downloads allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts'
-      allow='clipboard-read; clipboard-write'
+      allow={`clipboard-read ${vscUrl}; clipboard-write ${vscUrl}`}
     />
   )
 }
