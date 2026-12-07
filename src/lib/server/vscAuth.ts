@@ -2,8 +2,7 @@ import 'server-only'
 
 import z from 'zod'
 
-import { isHttps } from './auth'
-import { getConfig } from './config'
+import { cookieString, domainCookieOptions, editorCredentialCookieName } from './auth'
 import { sealHmac, unsealHmac } from './crypto'
 
 const zCredential = z.object({
@@ -24,19 +23,8 @@ function verifyEditorCredential(sealed: string): EditorCredential | null {
   return payload.data
 }
 
-function editorCredentialCookieName() {
-  return isHttps() ? '__Secure-workbench-vsc' : 'workbench-vsc'
-}
-
 export function editorCredentialSetCookie(credential: EditorCredential): string {
-  return [
-    `${editorCredentialCookieName()}=${mintEditorCredential(credential)}`,
-    `Domain=${new URL(getConfig().baseUrl).hostname}`,
-    'Path=/',
-    'HttpOnly',
-    'SameSite=Strict',
-    ...(isHttps() ? ['Secure'] : []),
-  ].join('; ')
+  return cookieString(editorCredentialCookieName(), mintEditorCredential(credential), domainCookieOptions())
 }
 
 /** Return all valid editor credentials stored in cookies */

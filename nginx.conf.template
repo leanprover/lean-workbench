@@ -165,6 +165,6 @@ http {
     # The publish origin: see `nginx-pub.conf.template`.
     include $NGINX_CONF_DIR/pub.conf;
 
-    # The code-server host origin(s), when one is configured. See `nginx-vsc.conf.template`.
+    # The code-server host origins: see `nginx-vsc.conf.template`.
     include $NGINX_CONF_DIR/vsc.conf;
 }
