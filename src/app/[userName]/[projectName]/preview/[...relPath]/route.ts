@@ -1,12 +1,9 @@
 import { zProjectName, zUserName } from '@leanprover/workbench-shared'
-import { getProjectDir } from '@leanprover/workbench-shared/node'
-import type { Route } from 'next'
-import { notFound, redirect } from 'next/navigation'
 import z from 'zod'
 
-import { requireAuth } from '@/lib/server/auth'
-import { mintSignedDirToken, signedDirFileUrl } from '@/lib/server/dirToken'
-import { getProjectForViewer } from '@/lib/server/util'
+import { getUserSession } from '@/lib/server/auth'
+import { getFilePreviewUrl, getProjectForViewer } from '@/lib/server/util'
+import { editorCredentialSetCookie } from '@/lib/server/vscAuth'
 
 const zParams = z.object({
   userName: zUserName,
@@ -19,21 +16,31 @@ const zParams = z.object({
 
 type Params = z.infer<typeof zParams>
 
-/** Redirect to a `/_file/` URL serving a file in the project folder.
+/** Redirect to a `file-<projectId>.` origin serving a file in the project folder.
  * Access control is currently the same as for editing the project. */
 export async function GET(_req: Request, { params }: { params: Promise<Params> }) {
   const parsed = zParams.safeParse(await params)
   if (!parsed.success) return new Response(parsed.error.issues[0]!.message, { status: 400 })
+
+  const headers = { 'Cache-Control': 'no-store' }
+  const session = await getUserSession()
+  if (!session) return new Response(`Not logged in. Reload the project page.`, { status: 401, headers })
+
   const { userName, projectName, relPath: relPathSegs } = parsed.data
 
-  const session = await requireAuth()
-
   const proj = await getProjectForViewer(session.user, userName, projectName)
-  if (!proj) notFound() // 404 rather than 403 to avoid leaking the existence of inaccessible projects.
-  const { owner, project } = proj
 
-  // Mint a token with the the project folder as root dir:
-  // viewer can already read these same files through the editor.
-  const rootDir = getProjectDir(owner, project.id)
-  redirect(signedDirFileUrl(mintSignedDirToken(rootDir), relPathSegs.join('/')) as Route)
+  if (!proj) {
+    // 404 rather than 403 to avoid leaking the existence of inaccessible projects.
+    return new Response('Not found', { status: 404, headers })
+  }
+
+  return new Response(null, {
+    status: 303,
+    headers: {
+      ...headers,
+      Location: getFilePreviewUrl(proj.project.id, '/' + relPathSegs.map(encodeURIComponent).join('/')).toString(),
+      'Set-Cookie': editorCredentialSetCookie({ userId: session.user.id, authSessionId: session.session.id }),
+    },
+  })
 }

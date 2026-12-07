@@ -78,76 +78,12 @@ http {
         add_header Content-Security-Policy "frame-ancestors 'self'" always;
         add_header Cross-Origin-Resource-Policy same-origin always;
 
-        # /_file/<token>/<relPath> serves the static asset at <rootDir>/<relPath>
-        # where <rootDir> is <token>'s root directory, as long as <token> is valid.
-        # See `lib/server/dirToken.ts`.
-        location ~ ^/_file/[^/]+/.*$ {
-            # NORMALIZATION
-            # Serve index.html on directory requests.
-            # `last` starts a search for a location matching the changed URI after rewriting.
-            rewrite ^(.+)/$ $1/index.html last;
-
-            # AUTHENTICATION
-            set $auth_route_uri $uri;
-            # We must cache file request authentication on the whole URI
-            # since the auth handler returns the validated path.
-            set $auth_route_cache_key $uri;
-            auth_request /api/auth-route/file;
-
-            # FORWARDING
-            # After auth succeeds, alias to the path that has been approved.
-            auth_request_set $validated_path $upstream_http_x_validated_file_path;
-            alias $validated_path;
-
-            # SANDBOXING
-            # Static assets are user-authored, so get an opaque origin
-            add_header Content-Security-Policy "sandbox allow-scripts" always;
-            add_header Access-Control-Allow-Origin "*" always;
-            add_header Referrer-Policy "strict-origin" always;
-            # Auth-file ensures that $validated_path lives under <rootDir>,
-            # but the underlying file could be replaced by a symlink right after auth responds.
-            # We block the TOCTOU attack by preventing any symlinks here.
-            disable_symlinks on;
-        }
-
-        # Block unmatched /_file/*
-        location /_file/ {
-            return 404;
-        }
-
-        # Validates that a request has the necessary permissions.
-        # Target of `auth_request` in /_file/* requests.
-        # See https://docs.nginx.com/nginx/admin-guide/security-controls/configuring-subrequest-authentication/.
-        location ^~ /api/auth-route/ {
-            # Can only be reached by internal requests
-            internal;
-
-            proxy_pass http://127.0.0.1:3002;
-            proxy_http_version 1.1;
-            proxy_set_header Host $http_host;
-
-            # Skip the original body (but keep the headers).
-            proxy_pass_request_body off;
-            proxy_set_header Content-Length "";
-
-            # Send the URI to be authenticated as a header.
-            proxy_set_header X-Auth-URI $auth_route_uri;
-
-            # Cache successes to avoid hitting Next.js repeatedly.
-            proxy_cache auth_route_cache;
-            proxy_cache_key $auth_route_cache_key;
-            proxy_cache_valid 200 10m;
-        }
-
-        # Resolvers for the publish origin are defined in this app, but the publish
-        # server block is their only caller. Deny them here.
-        location ^~ /api/pub-route/ {
-            return 404;
-        }
+        # Block paths that are only intended to be accessed via other origins
+        location ^~ /api/auth-route/ { return 404; }
+        location ^~ /api/pub-route/ { return 404; }
 
         # All other requests are forwarded to Next.js server.
         location / {
-            # TODO: if `_file` is moved to a different origin, this can be set for the full server
             if ($disallow_as_cross_origin_fetch) {
                 return 403;
             }
@@ -160,6 +96,17 @@ http {
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection $connection_upgrade;
         }
+
+        # nextjs routes shaped like preview redirects get more permissive framing rules
+        # (as a result, we need to ensure that any route that looks like `/*/*/preview` is a side-effect-free GET)
+        location ~ ^/[^/]+/[^/]+/preview/ {
+            proxy_pass http://127.0.0.1:3002;
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+
+            add_header Content-Security-Policy "frame-ancestors 'self' *.$APP_HOST" always;
+            add_header Cross-Origin-Resource-Policy same-origin always;
+        }
     }
 
     # The publish origin: see `nginx-pub.conf.template`.
@@ -167,4 +114,7 @@ http {
 
     # The code-server host origins: see `nginx-vsc.conf.template`.
     include $NGINX_CONF_DIR/vsc.conf;
+
+    # The file-preview origins: see `nginx-file.conf.template`.
+    include $NGINX_CONF_DIR/file.conf;
 }

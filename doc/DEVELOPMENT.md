@@ -357,7 +357,7 @@ because bwrap needs these capabilities to create user namespaces and overlay mou
 Publications are public by construction, so nothing authenticates a request for one.
 They are served from their own origin, which is what keeps a published document
 from reaching a logged-in session's cookies or storage.
-`Content-Security-Policy: sandbox` is deliberately not set on them, unlike on `/_file/`:
+`Content-Security-Policy: sandbox` is deliberately not set on them:
 an opaque origin would break a document's own `fetch` of its search index and data files.
 What that leaves is publication-to-publication:
 all publications share one origin, so one document's scripts can reach another's
