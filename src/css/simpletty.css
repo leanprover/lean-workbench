@@ -41,3 +41,56 @@ div.tty .followup {
   padding-top: 0.375rem;
   font-size: 14px;
 }
+
+/* SGR text attributes, for the terminal's dark background. See `SimpleTTY.tsx`. */
+div.tty .tty-bold {
+  font-weight: bold;
+}
+div.tty .tty-fg0 {
+  color: #6b7280;
+}
+div.tty .tty-fg1 {
+  color: #f87171;
+}
+div.tty .tty-fg2 {
+  color: #4ade80;
+}
+div.tty .tty-fg3 {
+  color: #facc15;
+}
+div.tty .tty-fg4 {
+  color: #60a5fa;
+}
+div.tty .tty-fg5 {
+  color: #e879f9;
+}
+div.tty .tty-fg6 {
+  color: #22d3ee;
+}
+div.tty .tty-fg7 {
+  color: #e5e7eb;
+}
+div.tty .tty-fg8 {
+  color: #9ca3af;
+}
+div.tty .tty-fg9 {
+  color: #fca5a5;
+}
+div.tty .tty-fg10 {
+  color: #86efac;
+}
+div.tty .tty-fg11 {
+  color: #fde047;
+}
+div.tty .tty-fg12 {
+  color: #93c5fd;
+}
+div.tty .tty-fg13 {
+  color: #f0abfc;
+}
+div.tty .tty-fg14 {
+  color: #67e8f9;
+}
+div.tty .tty-fg15 {
+  color: #ffffff;
+}

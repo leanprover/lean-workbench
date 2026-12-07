@@ -2,7 +2,17 @@
 
 import '@/css/simpletty.css'
 
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  Fragment,
+  memo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import {
   type TrackedCommandEvent,
@@ -20,14 +30,88 @@ interface SimpleTTYProps {
 
 /*
  * This state representation only allows the simplest of terminal operations:
- * recognition of `\r` and `\n`, and a bit of special-cased functionality like
- * noticing `\x1b[2K` at the end of a line when we see a newline.
+ * `\r`, `\n`, and `\b`; moving to a column (`ESC [ G`) and erasing within the line (`ESC [ K`);
+ * and bold and the 16 basic foreground colors (`ESC [ … m`).
+ * Other escape sequences are recognized and dropped.
  *
- * If we want to recognize other control sequences, we need to deal with the
- * fact that any byte sequence can get interrupted, and maintain the
- * resumption state in the `running` state. That probably means understanding
- * https://vt100.net/emu/dec_ansi_parser, unfortunately.
+ * A sequence can be split across chunks of output,
+ * so the `running` state holds the part of one received so far.
+ * The recognizer is a simplification of https://vt100.net/emu/dec_ansi_parser.
  */
+
+/** One character on the terminal, and the CSS classes of its style. */
+interface Cell {
+  ch: string
+  cls: string
+}
+
+const BLANK: Cell = { ch: ' ', cls: '' }
+
+/** A finished line, as runs of characters in one style. */
+type Line = { text: string; cls: string }[]
+
+/** Text attributes set by SGR (`ESC [ … m`) sequences. */
+interface Sgr {
+  bold: boolean
+  /** Index into the 16 basic colors, or `null` for the default. */
+  fg: number | null
+}
+
+const PLAIN: Sgr = { bold: false, fg: null }
+
+function sgrClass({ bold, fg }: Sgr): string {
+  return [bold && 'tty-bold', fg !== null && `tty-fg${fg}`].filter(Boolean).join(' ')
+}
+
+/** Apply the parameters of one SGR sequence. */
+function applySgr(sgr: Sgr, params: string): Sgr {
+  const codes = params.split(';').map(code => (code === '' ? 0 : Number(code)))
+  for (let i = 0; i < codes.length; i++) {
+    const code = codes[i]!
+    if (code === 0) sgr = PLAIN
+    else if (code === 1) sgr = { ...sgr, bold: true }
+    else if (code === 22) sgr = { ...sgr, bold: false }
+    else if (code >= 30 && code <= 37) sgr = { ...sgr, fg: code - 30 }
+    else if (code >= 90 && code <= 97) sgr = { ...sgr, fg: code - 90 + 8 }
+    else if (code === 39) sgr = { ...sgr, fg: null }
+    // Extended colors are unsupported, but their arguments must not be read as codes.
+    else if (code === 38 || code === 48) i += codes[i + 1] === 5 ? 2 : codes[i + 1] === 2 ? 4 : 0
+  }
+  return sgr
+}
+
+/** Longest escape sequence buffered before it is abandoned as malformed. */
+const MAX_ESCAPE_LENGTH = 32
+
+/** Whether `seq`, what has followed an ESC so far, completes an escape sequence:
+ * a CSI (`[`, then parameters, then a final byte in `@`–`~`),
+ * a character set designation (one of `()*+` and one more character),
+ * or any other single character. */
+function escapeComplete(seq: string): boolean {
+  if (seq.length > MAX_ESCAPE_LENGTH) return true
+  if (seq.startsWith('[')) return seq.length >= 2 && /[@-~]$/.test(seq)
+  if ('()*+'.includes(seq[0]!)) return seq.length >= 2
+  return seq.length >= 1
+}
+
+function toLine(cells: Cell[]): Line {
+  const line: Line = []
+  for (const { ch, cls } of cells) {
+    const last = line.at(-1)
+    if (last?.cls === cls) last.text += ch
+    else line.push({ text: ch, cls })
+  }
+  return line
+}
+
+/** Lines are immutable once finished, so memoizing on them spares re-rendering the backscroll. */
+const LineView = memo(function LineView({ line }: { line: Line }) {
+  return line.map((run, i) => (
+    <span key={i} className={run.cls || undefined}>
+      {run.text}
+    </span>
+  ))
+})
 
 /**
  * SimpleTTY is a representation of terminal output, with minimal support for
@@ -47,10 +131,17 @@ type Progress = null | { currentStep: number; numSteps: number; name: string }
 type SimpleTTYState = (
   | { type: 'loading'; buffer: never[]; progress: null }
   | { type: 'no-stream'; buffer: never[]; progress: null }
-  | { type: 'running'; tail: string[]; cursor: number /* 0 <= cursor <= tail.length */ }
+  | {
+      type: 'running'
+      tail: Cell[]
+      cursor: number /* 0 <= cursor <= tail.length */
+      /** What has followed an unfinished escape sequence's ESC, or `null` outside one. */
+      escape: string | null
+      sgr: Sgr
+    }
   | { type: 'disconnected' }
-  | { type: 'done'; buffer: string[]; exit: TrackedCommandExit }
-) & { buffer: string[]; unexpectedError: boolean; progress: Progress }
+  | { type: 'done'; buffer: Line[]; exit: TrackedCommandExit }
+) & { buffer: Line[]; unexpectedError: boolean; progress: Progress }
 
 /**
  * Custom hook: establish and maintain a connection to the streaming command source for a given
@@ -82,28 +173,51 @@ function useTerminalConnection(
     incomingEventMessages.current = []
     setState((oldState: SimpleTTYState): SimpleTTYState => {
       let unexpectedError = oldState.unexpectedError
-      let termBuffer: string[], termTail: string[], termCursor: number
+      let termBuffer: Line[], termTail: Cell[], termCursor: number, termEscape: string | null, termSgr: Sgr
       let termProgress: Progress = oldState.progress
       if (oldState.type === 'running') {
         termBuffer = oldState.buffer
         termTail = [...oldState.tail]
         termCursor = oldState.cursor
+        termEscape = oldState.escape
+        termSgr = oldState.sgr
       } else if (oldState.type === 'loading') {
         termBuffer = []
         termTail = []
         termCursor = 0
+        termEscape = null
+        termSgr = PLAIN
       } else {
         console.error('SimpleTTY animation frame called while in a finished state', oldState, messages.slice(0))
         return { ...oldState, unexpectedError: true }
       }
 
       /* Perform copy-on-write to make memoization better */
-      const appendToBuffer = (str: string) => {
+      const appendToBuffer = (line: Line) => {
         if (oldState.type === 'running' && termBuffer === oldState.buffer) {
-          return [...oldState.buffer, str]
+          return [...oldState.buffer, line]
         } else {
-          termBuffer.push(str)
+          termBuffer.push(line)
           return termBuffer
+        }
+      }
+
+      /** Act on a complete escape sequence, given what followed its ESC. */
+      const applyEscape = (seq: string) => {
+        const csi = seq.match(/^\[([0-9;]*)([@-~])$/)
+        if (!csi) return
+        const [, params, final] = csi
+        if (final === 'm') {
+          termSgr = applySgr(termSgr, params!)
+        } else if (final === 'G') {
+          // Move to a column, counted from 1; Node's `stream.cursorTo` sends this.
+          termCursor = Math.max(0, Number(params || '1') - 1)
+          while (termTail.length < termCursor) termTail.push(BLANK)
+        } else if (final === 'K') {
+          // 0 (the default) erases to the end of the line, 1 to its start, and 2 all of it.
+          if (params === '' || params === '0') termTail.length = termCursor
+          else
+            termTail = [...Array<Cell>(termCursor).fill(BLANK), ...(params === '1' ? termTail.slice(termCursor) : [])]
         }
       }
 
@@ -112,7 +226,7 @@ function useTerminalConnection(
           console.error(`SimpleTTY received more messages after the supposedly-final message`, messages.slice(index))
           unexpectedError = true
         }
-        return appendToBuffer(termTail.join(''))
+        return appendToBuffer(toLine(termTail))
       }
 
       for (const [index, message] of messages.entries()) {
@@ -131,25 +245,32 @@ function useTerminalConnection(
           }
           case 'data': {
             for (const ch of message.data) {
-              if (ch === '\n') {
-                const newTail = termTail.join('')
-                const progressMatch = newTail.match(/^\[\[ progress ([0-9]+)\/([0-9]+) (.*) \]\]$/)
+              if (termEscape !== null) {
+                termEscape += ch
+                if (escapeComplete(termEscape)) {
+                  applyEscape(termEscape)
+                  termEscape = null
+                }
+              } else if (ch === '\x1b') {
+                termEscape = ''
+              } else if (ch === '\n') {
+                const text = termTail.map(cell => cell.ch).join('')
+                const progressMatch = text.match(/^\[\[ progress ([0-9]+)\/([0-9]+) (.*) \]\]$/)
                 if (progressMatch) {
                   const [_all, currentStep, numSteps, name] = progressMatch
                   termProgress = { currentStep: Number(currentStep), numSteps: Number(numSteps), name: name! }
                 } else {
-                  termBuffer = appendToBuffer(newTail)
+                  termBuffer = appendToBuffer(toLine(termTail))
                 }
-                termTail = Array<string>(termCursor).fill(' ')
+                termTail = Array<Cell>(termCursor).fill(BLANK)
               } else if (ch === '\r') {
-                // Heuristic check for `['\x1b', '[', '2', 'K', '\r']` sequence ("blank out the line")
-                if (termCursor >= 4 && termTail.slice(termCursor - 4, termCursor).join('') === '\x1b[2K') {
-                  termTail = []
-                }
                 termCursor = 0
-              } else {
-                termTail[termCursor++] = ch
+              } else if (ch === '\b') {
+                termCursor = Math.max(0, termCursor - 1)
+              } else if (ch >= ' ' || ch === '\t') {
+                termTail[termCursor++] = { ch, cls: sgrClass(termSgr) }
               }
+              // Other control characters, such as the bell, show nothing.
             }
           }
         }
@@ -159,6 +280,8 @@ function useTerminalConnection(
         buffer: termBuffer,
         tail: termTail,
         cursor: termCursor,
+        escape: termEscape,
+        sgr: termSgr,
         unexpectedError,
         progress: termProgress,
       }
@@ -201,7 +324,7 @@ function useTerminalConnection(
       }
       setState(oldState => {
         let buffer = oldState.buffer
-        if (oldState.type === 'running') buffer = [...oldState.buffer, oldState.tail.join('')]
+        if (oldState.type === 'running') buffer = [...oldState.buffer, toLine(oldState.tail)]
         return { type: 'disconnected', buffer, unexpectedError: oldState.unexpectedError, progress: oldState.progress }
       })
       source.close()
@@ -223,7 +346,16 @@ function useTerminalConnection(
 function SimpleTTYSession({ streamingCommandKey, scope, reload, onExit }: SimpleTTYProps & { reload: () => void }) {
   const divRef = useRef<HTMLDivElement>(null)
   const state = useTerminalConnection(streamingCommandKey, scope, onExit)
-  const backscroll = useMemo(() => state.buffer.join('\n'), [state.buffer])
+  const backscroll = useMemo(
+    () =>
+      state.buffer.map((line, i) => (
+        <Fragment key={i}>
+          {i > 0 && '\n'}
+          <LineView line={line} />
+        </Fragment>
+      )),
+    [state.buffer],
+  )
 
   // Auto-scroller for terminal
   useLayoutEffect(() => {
@@ -259,7 +391,12 @@ function SimpleTTYSession({ streamingCommandKey, scope, reload, onExit }: Simple
             {state.type === 'loading' && 'Waiting for process to respond...'}
             {state.type === 'no-stream' && `Cannot connect: there is no process "${streamingCommandKey}"`}
             {backscroll}
-            {state.type === 'running' && '\n' + state.tail.join('')}
+            {state.type === 'running' && (
+              <>
+                {'\n'}
+                <LineView line={toLine(state.tail)} />
+              </>
+            )}
           </pre>
         </div>
       }
