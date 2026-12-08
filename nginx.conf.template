@@ -16,6 +16,7 @@ http {
     default_type application/octet-stream;
 
     sendfile on;
+    absolute_redirect off;
 
     # See https://nginx.org/en/docs/http/websocket.html.
     map $http_upgrade $connection_upgrade {
