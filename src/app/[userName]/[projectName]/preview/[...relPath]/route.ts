@@ -18,7 +18,7 @@ type Params = z.infer<typeof zParams>
 
 /** Redirect to a `file-<projectId>.` origin serving a file in the project folder.
  * Access control is currently the same as for editing the project. */
-export async function GET(_req: Request, { params }: { params: Promise<Params> }) {
+export async function GET(req: Request, { params }: { params: Promise<Params> }) {
   const parsed = zParams.safeParse(await params)
   if (!parsed.success) return new Response(parsed.error.issues[0]!.message, { status: 400 })
 
@@ -35,12 +35,29 @@ export async function GET(_req: Request, { params }: { params: Promise<Params> }
     return new Response('Not found', { status: 404, headers })
   }
 
+  const cookie = editorCredentialSetCookie({ userId: session.user.id, authSessionId: session.session.id })
+  const location = getFilePreviewUrl(proj.project.id, '/' + relPathSegs.map(encodeURIComponent).join('/')).toString()
+
+  // Check for corner case: cross-site 303 redirects won't send the cookie, so 200 redirect instead
+  if (req.headers.get('Sec-Fetch-Site') === 'cross-site') {
+    const href = location
+      .replaceAll('&', '&amp;')
+      .replaceAll('"', '&quot;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+    const response = `<!doctype html>
+    <meta charset="utf-8">
+    <meta http-equiv="refresh" content="0;url=${href}">
+    <a href="${href}">Continue</a>\n`
+
+    return new Response(response, {
+      status: 200,
+      headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': cookie },
+    })
+  }
+
   return new Response(null, {
     status: 303,
-    headers: {
-      ...headers,
-      Location: getFilePreviewUrl(proj.project.id, '/' + relPathSegs.map(encodeURIComponent).join('/')).toString(),
-      'Set-Cookie': editorCredentialSetCookie({ userId: session.user.id, authSessionId: session.session.id }),
-    },
+    headers: { ...headers, Location: location, 'Set-Cookie': cookie },
   })
 }
