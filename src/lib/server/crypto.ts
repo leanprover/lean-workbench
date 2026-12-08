@@ -14,7 +14,7 @@ function hmac(domain: string, payload: string): string {
   return crypto.createHmac('sha256', secret()).update(domain).update(':').update(payload).digest('base64url')
 }
 
-/** Creates a sealed package containing the payload and a HMAC ensuring that the server created payload. 
+/** Creates a sealed package containing the payload and a HMAC ensuring that the server created the payload.
 The output is a string containing only base64url characters `[A-Za-z0-9_-]` and one period `.` */
 export function sealHmac(domain: string, payload: unknown) {
   const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64url')

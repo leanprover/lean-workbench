@@ -18,7 +18,6 @@ export async function GET(req: Request) {
   const match = uri.match(/^\/([^/](.*[^/])?)$/)
   const projectId = req.headers.get('X-Project-Id') ?? ''
 
-  const editorCredentials = getValidatedCredentialCookies(req.headers.get('Cookie') ?? '')
   const db = getDb()
   const project = await db.project.findUnique({
     where: { id: projectId },
@@ -37,15 +36,7 @@ export async function GET(req: Request) {
   const realFilePath = await fs.realpath(filePath).catch(() => filePath)
   if (realFilePath !== realRootDir && !realFilePath.startsWith(realRootDir + path.sep)) forbidden()
 
-  for (const { userId, authSessionId } of editorCredentials) {
-    if (!canAccessProject({ id: userId }, project)) continue // No access to project
-    const session = await db.session.findUnique({
-      where: { id: authSessionId, userId, expiresAt: { gte: new Date() } },
-      select: { id: true },
-    })
-    if (!session) continue // Login session not valid (expired, revoked, signed out)
-    return new Response(null, { status: 200, headers: { 'X-Validated-File-Path': realFilePath } })
-  }
-
-  forbidden() // No valid credential found that allows this user to access this session
+  const editorCredentials = await getValidatedCredentialCookies(req.headers.get('Cookie') ?? '')
+  if (!editorCredentials.some(({ userId }) => canAccessProject({ id: userId }, project))) forbidden() // No access to project
+  return new Response(null, { status: 200, headers: { 'X-Validated-File-Path': realFilePath } })
 }

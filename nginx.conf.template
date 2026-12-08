@@ -38,9 +38,10 @@ http {
         default 1;
     }
 
-    map "request_method" $disallow_possible_effect {
-        "~(GET|HEAD)$" 0;
-        default 1
+    map "$request_method" $disallow_possible_effect {
+        GET 0;
+        HEAD 0;
+        default 1;
     }
 
     # $disallow_as_unexpected_connection_switch refuses requests to switch protocols (an Upgrade header),
@@ -80,15 +81,11 @@ http {
             return 403;
         }
 
-        # Restrict content embedding
-        add_header Content-Security-Policy "frame-ancestors 'self'" always;
-        add_header Cross-Origin-Resource-Policy same-origin always;
-
         # Block paths that are only intended to be accessed via other origins
         location ^~ /api/auth-route/ { return 404; }
         location ^~ /api/pub-route/ { return 404; }
 
-        # All other requests are forwarded to Next.js server.
+        # Requests are forwarded to Next.js server.
         location / {
             if ($disallow_as_cross_origin_fetch) {
                 return 403;
@@ -101,6 +98,10 @@ http {
             # Allow WebSocket connections for Next.js HMR
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection $connection_upgrade;
+
+            # Restrict content embedding
+            add_header Content-Security-Policy "frame-ancestors 'self'" always;
+            add_header Cross-Origin-Resource-Policy same-origin always;
         }
 
         # nextjs routes shaped like preview redirects get more permissive framing rules
