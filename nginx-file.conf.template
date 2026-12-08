@@ -11,8 +11,14 @@ server {
         return 400;
     }
 
+    # Disallow file preview pages from installing persistent service workers
+    if ($http_service_worker = "script") {
+        return 403;
+    }
+
     # Restrict content embedding
     add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Cache-Control "private, no-store" always;
 
     location = /_api/auth-route/file {
         internal;
