@@ -38,6 +38,11 @@ http {
         default 1;
     }
 
+    map "request_method" $disallow_possible_effect {
+        "~(GET|HEAD)$" 0;
+        default 1
+    }
+
     # $disallow_as_unexpected_connection_switch refuses requests to switch protocols (an Upgrade header),
     # except for websocket upgrades with a matching hostname and port.
     map "$http_upgrade\n$http_origin\n$http_host" $disallow_as_unexpected_connection_switch {
@@ -105,7 +110,11 @@ http {
             proxy_http_version 1.1;
             proxy_set_header Host $http_host;
 
-            add_header Content-Security-Policy "frame-ancestors 'self' *.$APP_HOST" always;
+            if ($disallow_possible_effect) {
+                return 403;
+            }
+
+            add_header Content-Security-Policy "frame-ancestors 'self' *.$http_host" always;
             add_header Cross-Origin-Resource-Policy same-origin always;
         }
     }
