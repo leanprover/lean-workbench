@@ -11,7 +11,6 @@ import { getValidatedCredentialCookies } from '@/lib/server/vscAuth'
 export async function GET(req: Request) {
   const perspectiveId = req.headers.get('X-Perspective-Id') ?? ''
 
-  const editorCredentials = getValidatedCredentialCookies(req.headers.get('Cookie') ?? '')
   const db = getDb()
   const perspective = await db.projectPerspective.findUnique({
     where: { id: perspectiveId },
@@ -21,17 +20,8 @@ export async function GET(req: Request) {
     },
   })
   if (!perspective) forbidden() // Project (or perspective) was deleted or bogus
-
-  for (const { userId, authSessionId } of editorCredentials) {
-    if (userId !== perspective.viewer.id) continue // This is another user's perspective
-    if (!canAccessProject(perspective.viewer, perspective.project)) continue // Access through this perspective was revoked
-    const session = await db.session.findUnique({
-      where: { id: authSessionId, userId, expiresAt: { gte: new Date() } },
-      select: { id: true },
-    })
-    if (!session) continue // Login session not valid (expired, revoked, signed out)
-    return new Response(null, { status: 200, headers: { 'X-Socket-Path': vscSocketPath(perspectiveId) } })
-  }
-
-  forbidden() // No valid credential found that allows this user to access this session
+  if (!canAccessProject(perspective.viewer, perspective.project)) forbidden() // Access through this perspective was revoked
+  const editorCredentials = await getValidatedCredentialCookies(req.headers.get('Cookie') ?? '')
+  if (!editorCredentials.some(({ userId }) => userId === perspective.viewer.id)) forbidden() // Credentials not valid for this perspective
+  return new Response(null, { status: 200, headers: { 'X-Socket-Path': vscSocketPath(perspectiveId) } })
 }
