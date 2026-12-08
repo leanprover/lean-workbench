@@ -39,7 +39,7 @@ server {
     add_header Content-Security-Policy "frame-ancestors $app_origin 'self'" always;
     add_header Cross-Origin-Resource-Policy same-origin always;
 
-    location = /api/auth-route/vs {
+    location = /_api/auth-route/vs {
         internal;
 
         proxy_pass http://127.0.0.1:3002/api/auth-route/vs;
@@ -53,16 +53,15 @@ server {
 
         # Cache successes to avoid hitting Next.js repeatedly.
         # Authentication is cached on the session ID and all cookies,
-        # including the same-site session cookie that grants a user access to their VSC sessions.
-        # (We could extract just the session cookie,
-        # but this is simpler and cookies don't change often.)
+        # including the same-site session cookie that grants a user access.
+        # (We could extract just the session cookie, but this is simpler and cookies don't change often.)
         proxy_cache vsc_auth_route_cache;
         proxy_cache_key "$perspective_id:$http_cookie";
         proxy_cache_valid 200 10m;
     }
 
     location / {
-        auth_request /api/auth-route/vs;
+        auth_request /_api/auth-route/vs;
 
         # PROXY SETTINGS
         auth_request_set $socket_path $upstream_http_x_socket_path;
