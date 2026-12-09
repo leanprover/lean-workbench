@@ -97,8 +97,8 @@ export class ShardCoordinator {
     await shardConnection.killSession.mutate({ projectId, perspectiveId })
   }
 
-  async ensureHomeDirectory(user: User) {
-    return shardConnection.ensureUserHomeDir.mutate(user)
+  async ensureHomeDirectory(user: User, project: Project) {
+    return shardConnection.ensureUserHomeDir.mutate({ user, project })
   }
 
   async listSessions(): Promise<(EditorSessionInfo | UnknownEditorSession)[]> {

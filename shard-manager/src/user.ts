@@ -1,13 +1,13 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import type { BaseUser } from '@leanprover/workbench-shared'
-import { existsAsync, getUserHomeDir } from '@leanprover/workbench-shared/node'
+import type { BaseProject, BaseUser } from '@leanprover/workbench-shared'
+import { existsAsync, getPerspectiveHomeDir } from '@leanprover/workbench-shared/node'
 
 /** Create a persistent home directory for the given user,
  * seeding a global Git identity from their profile when available. */
-export async function provisionUserHome(user: BaseUser): Promise<void> {
-  const homeDir = getUserHomeDir(user)
+export async function provisionUserHome(user: BaseUser, project: BaseProject): Promise<void> {
+  const homeDir = getPerspectiveHomeDir(user, project)
   await fs.mkdir(homeDir, { recursive: true })
 
   // Git reads `$HOME/.config/git/config` as the global config.
@@ -23,12 +23,12 @@ export async function provisionUserHome(user: BaseUser): Promise<void> {
   await fs.writeFile(path.join(gitConfigDir, 'config'), userBlock.join('\n') + '\n')
 }
 
-export async function ensureUserHomeDir(user: BaseUser) {
-  const homeDir = getUserHomeDir(user)
+export async function ensureUserHomeDir(user: BaseUser, project: BaseProject) {
+  const homeDir = getPerspectiveHomeDir(user, project)
   // TODO: this should really use some kind of actual locking mechanism
   if (!(await existsAsync(homeDir))) {
-    console.log(`Home directory ${homeDir} for ${user.id} does not exist, provisioning a default home`)
-    await provisionUserHome(user)
+    console.log(`User home directory ${homeDir} does not exist, provisioning`)
+    await provisionUserHome(user, project)
   }
   return homeDir
 }
