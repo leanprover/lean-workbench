@@ -1,0 +1,14 @@
+The default value for "builtInExtensionsEnabledWithAutoUpdates" is ["GitHub.copilot-chat"],
+which we want to avoid auto-updating as it generates unnecessary requests to Open VSX.
+==========================================================================
+diff --git a/ci/build/build-vscode.sh b/ci/build/build-vscode.sh
+--- a/ci/build/build-vscode.sh
++++ b/ci/build/build-vscode.sh
+@@ -108,6 +112,7 @@
+       "github.vscode-pull-request-github",
+       "github.copilot", "github.copilot-chat"
+     ],
++    "builtInExtensionsEnabledWithAutoUpdates": [],
+     "aiConfig": {
+       "ariaKey": "code-server"
+     },
