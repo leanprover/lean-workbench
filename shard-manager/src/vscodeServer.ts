@@ -86,6 +86,8 @@ async function ensureUserSettings(serverDataDir: string): Promise<void> {
           'update.showReleaseNotes': false,
           // Hide the secondary sidebar (copilot chat) by default
           'workbench.secondarySideBar.defaultVisibility': 'hidden',
+          // Don't show Copilot icon or create copilot log files
+          'chat.disableAIFeatures': true,
         },
         null,
         2,
