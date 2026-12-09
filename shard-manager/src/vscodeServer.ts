@@ -272,6 +272,8 @@ export class VscodeServerHandle implements AsyncDisposable {
           '--disable-proxy',
           // Open in the `sandboxProjectDir`, even if that's different from the last opened directory
           '--ignore-last-opened',
+          // Don't create or read options from ~/.config/code-server/config.yaml
+          '--config', '/dev/null',
           sandboxProjectDir,
         ],
         // FIXME: pipe into a log file?
