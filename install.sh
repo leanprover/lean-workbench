@@ -172,7 +172,8 @@ do_install() {
 {
   "isSetupComplete": false,
   "baseUrl": "$URL",
-  "publishingEnabled": true,
+  "isPublishingEnabled": true,
+  "isPublicProjectSharingEnabled": true,
   "initAdminPassword": "$INIT_ADMIN_PASSWORD"
 }
 EOF

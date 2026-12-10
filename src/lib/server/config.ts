@@ -97,7 +97,7 @@ function loadConfig() {
         const pubUrl = new URL(config.pubBaseUrl)
         if (pubUrl.href !== `${baseUrl.protocol}//pub.${baseUrl.host}/`) {
           throw new Error(
-            `pubBaseUrl of ${config.pubBaseUrl} is unsupported for a baseUrl of ${config.baseUrl}. Remove 'pubBaseUrl' from config.json and set '"publishingEnabled": true' to publish on pub.${baseUrl.host}.`,
+            `pubBaseUrl of ${config.pubBaseUrl} is unsupported for a baseUrl of ${config.baseUrl}. Remove 'pubBaseUrl' from config.json and set '"isPublishingEnabled": true' to publish on pub.${baseUrl.host}.`,
           )
         }
         config.isPublishingEnabled = true
