@@ -1,8 +1,8 @@
 import 'server-only'
 
-import crypto from 'node:crypto'
+import z from 'zod'
 
-import { getConfig } from '@/lib/server/config'
+import { sealHmac, unsealHmac } from '@/lib/server/crypto'
 
 /**
  * @module
@@ -19,38 +19,25 @@ import { getConfig } from '@/lib/server/config'
 /** How soon after being minted will the token expire. */
 const TTL_MS = 6 * 60 * 60 * 1000
 
-function secret(): string {
-  const secret = getConfig().authSessionSecret
-  if (!secret) throw new Error('authSessionSecret is not set')
-  return secret
-}
-
-function hmac(payload: string): string {
-  return crypto
-    .createHmac('sha256', secret())
-    .update('signed-dir:' + payload)
-    .digest('hex')
-}
+const zSignedDir = z.object({
+  rootDir: z.string(),
+  expiry: z.number(),
+})
 
 /** Mint a token granting read access to files under {@link rootDir} for {@link TTL_MS}. */
 export function mintSignedDirToken(rootDir: string): string {
-  // Three dot-separated parts (base64url.digits.hex). No `/` ever appears in the token.
-  const payload = `${Buffer.from(rootDir).toString('base64url')}.${Date.now() + TTL_MS}`
-  return `${payload}.${hmac(payload)}`
+  const payload: z.infer<typeof zSignedDir> = { rootDir, expiry: Date.now() + TTL_MS }
+  return sealHmac('signed-dir', payload)
 }
 
 /** Return the root directory that {@link token} grants access to,
  * or `null` if the token is invalid or expired. */
-export function verifySignedDirToken(token: string): string | null {
-  const parts = token.split('.')
-  if (parts.length !== 3) return null
-  const [rootDirB64, exp, sig] = parts
-  const expected = hmac(`${rootDirB64}.${exp}`)
-  if (sig!.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig!), Buffer.from(expected))) {
-    return null
-  }
-  if (Number(exp) <= Date.now()) return null
-  return Buffer.from(rootDirB64!, 'base64url').toString()
+export function verifySignedDirToken(sealed: string): string | null {
+  const payload = zSignedDir.safeParse(unsealHmac('signed-dir', sealed))
+  if (!payload.success) return null
+  const { rootDir, expiry } = payload.data
+  if (expiry <= Date.now()) return null
+  return rootDir
 }
 
 /** URL at which Nginx serves {@link relPath}, a path relative to {@link token}'s root. */
