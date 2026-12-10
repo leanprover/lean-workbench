@@ -71,6 +71,7 @@ const FORBIDDEN_USERNAMES = new Set([
   'healthz',
   'help',
   'home',
+  'homes',
   'host',
   'hostmaster',
   'icon',

@@ -23,7 +23,7 @@ export function getUserRootDir(user: { id: string }): string {
 }
 
 function getUserHomeDir(user: { id: string }): string {
-  return path.join(getWorkspacesDir(), user.id, 'home')
+  return path.join(getWorkspacesDir(), user.id, 'homes')
 }
 
 /** Each project gives the user their own home directory */
