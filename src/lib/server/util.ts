@@ -50,10 +50,10 @@ export function submitAction<S extends z.ZodType, T = void>(
   }
 }
 
-function canAccessProject(user: User, project: Project) {
+function canAccessProject(user: User, project: Project): boolean {
   const cfg = getConfig()
   const isOwner = user.id === project.userId
-  return isOwner || (cfg.isPublicProjectSharingEnabled && project.isPublic)
+  return isOwner || (!!cfg.isPublicProjectSharingEnabled && project.isPublic)
 }
 
 /**

@@ -305,7 +305,7 @@ See [doc/DEVELOPMENT.md](doc/DEVELOPMENT.md).
    The wildcard domain and TLS certificate should replace the `pub.your-domain.com` domain and TLS certificate for now.
    If you are upgrading an existing installation that uses `certbot`, we recommend removing certificates and rebuilding the network setup according to our setup instructions.
  - Lean Workbench no longer supports running from an IP address.
- - If you are operating Lean Workbench on a non-standard port, you need to ensure that the `Host` and `X-Forwarded-Host` headers that reaches Workbench includes the port number.
+ - If you are operating Lean Workbench on a non-standard port, you need to ensure that the `Host` and `X-Forwarded-Host` headers that reach Workbench include the port number.
 
 Please reach out to us via Lean Zulip if you encounter any of these issues.
 

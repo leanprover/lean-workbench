@@ -240,6 +240,6 @@ http {
         }
     }
 
-    # The publish origin, when one is configured. See `nginx-pub.conf.template`.
+    # The publish origin: see `nginx-pub.conf.template`.
     include $NGINX_CONF_DIR/pub.conf;
 }

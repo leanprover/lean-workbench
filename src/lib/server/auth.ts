@@ -35,6 +35,10 @@ async function ensureAdminUserExists() {
   }
 }
 
+export function isHttps(config: ServerConfig) {
+  return config.baseUrl.startsWith('https://')
+}
+
 /**
  * `__Host-` cookies are accepted by the browser only when they are `Secure`,
  * carry `Path=/` and no `Domain`, and are then sent only to the exact host that set them.
@@ -46,7 +50,7 @@ async function ensureAdminUserExists() {
  * `Secure` cookies need HTTPS, so a plain-HTTP instance keeps unprefixed names.
  */
 export function cookiePrefix(config: ServerConfig = getConfig()) {
-  if (config.baseUrl.startsWith('https://')) return '__Host-better-auth'
+  if (isHttps(config)) return '__Host-better-auth'
   return 'better-auth'
 }
 
