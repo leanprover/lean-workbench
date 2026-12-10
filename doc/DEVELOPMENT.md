@@ -128,11 +128,12 @@ make clean
 
 Three processes run inside the Docker container:
 
-1. **nginx** (background) — reverse proxy on port 3000, serving three families of origins.
-   - On the app origin it sends most everything else to the Next.js server.
+1. **nginx** (background) — reverse proxy on port 3000, serving four families of origins.
+   - The app origin sends requests to the Next.js server.
    - On the `pub.` origin it serves built publications as static files and nothing else.
    - On `vsc-<uuid>.` origins it routes VS Code WebSocket/HTTP traffic to per-session code-server
      instances.
+   - On `file-<uuid>.` origins it serves project files directly (after checking that the user has permission to access the files).
 
 2. **Next.js server** (background) — Next.js app on port 3002.
    Handles authentication, project CRUD API, and the setup UI.
@@ -153,6 +154,7 @@ The shards will all connect to a single shard coordinator in the single Next.js 
 | `nginx.conf.template` | Reverse proxy config with dynamic per-session includes |
 | `nginx-vsc.conf.template` | Editor hosts |
 | `nginx-pub.conf.template` | Publication host |
+| `nginx-file.conf.template` | Project file preview |
 | `start.sh` | Container entrypoint: starts app + nginx + shard manager |
 | `install.sh` | End-user installer (generates Docker Compose files) |
 
@@ -320,6 +322,7 @@ To test this:
    Assert it rather than assuming it:
    a cookie set with `Domain=workbench.localhost` *would* reach `pub.workbench.localhost`,
    and that would be a cookie attribute bug rather than a failure of this design.
+   (The editor credential reaches `pub.` and other subdomains by design.)
 4. `http://pub.workbench.localhost:3000/` and `http://pub.workbench.localhost:3000/api/pub-route/resolve` 404.
    So does `http://pub.workbench.localhost:3000/api/auth/session`,
    though only after a redirect to its trailing-slash form:
@@ -357,13 +360,19 @@ because bwrap needs these capabilities to create user namespaces and overlay mou
 Publications are public by construction, so nothing authenticates a request for one.
 They are served from their own origin, which is what keeps a published document
 from reaching a logged-in session's cookies or storage.
-`Content-Security-Policy: sandbox` is deliberately not set on them, unlike on `/_file/`:
+`Content-Security-Policy: sandbox` is deliberately not set on them:
 an opaque origin would break a document's own `fetch` of its search index and data files.
 What that leaves is publication-to-publication:
 all publications share one origin, so one document's scripts can reach another's
 `localStorage` and set cookies the other will see.
 Serving each publication from `<publication-id>.pub.<host>` would close that,
 at the cost of wildcard DNS and a wildcard certificate.
+
+File previews are served from a per-project origin (`file-<projectId>.`).
+Code-server sessions are served from an origin that is unique to the project and the user accessing it
+(`vsc-<perspectiveId>.` — the code calls the pair of user and project a "perspective").
+Code that we do not control runs on these origins, and can set cookies that reach the app's whole domain.
+The possibility of denial-of-service by stuffing the browser with large cookies is a known and unavoidable consequence.
 
 ## Releases
 Pushing a Git tag matching `v*` (e.g. `v0.1.0`) triggers the

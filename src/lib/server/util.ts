@@ -110,3 +110,10 @@ export function getVscUrl(perspectiveId: string, config: ServerConfig = getConfi
   url.hostname = `vsc-${perspectiveId}.${url.hostname}`
   return url
 }
+
+export function getFilePreviewUrl(projectId: string, pathname: string, config: ServerConfig = getConfig()) {
+  const url = new URL(config.baseUrl)
+  url.hostname = `file-${projectId}.${url.hostname}`
+  url.pathname = pathname
+  return url
+}
