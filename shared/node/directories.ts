@@ -22,9 +22,13 @@ export function getUserRootDir(user: { id: string }): string {
   return path.join(getWorkspacesDir(), user.id)
 }
 
-/** The given user's persistent home directory, used as `$HOME` in their editor sandboxes. */
-export function getUserHomeDir(user: { id: string }): string {
+function getUserHomeDir(user: { id: string }): string {
   return path.join(getWorkspacesDir(), user.id, 'home')
+}
+
+/** Each project gives the user their own home directory */
+export function getPerspectiveHomeDir(user: { id: string }, project: { id: string }) {
+  return path.join(getUserHomeDir(user), project.id)
 }
 
 /** The given project's data directory.*/

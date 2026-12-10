@@ -210,7 +210,7 @@ export class VscodeServerHandle implements AsyncDisposable {
 
       // The viewer's home directory persists their VS Code configuration and extensions:
       // `code-server` defaults `--user-data-dir` to `$HOME/.local/share/code-server`.
-      const homeDir = await ensureUserHomeDir(this.viewer)
+      const homeDir = await ensureUserHomeDir(this.viewer, this.project)
 
       const vscUserDataDir = path.join(homeDir, '.local', 'share', 'code-server')
       await ensureMachineSettings(vscUserDataDir)

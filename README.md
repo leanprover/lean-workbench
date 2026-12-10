@@ -301,6 +301,9 @@ See [doc/DEVELOPMENT.md](doc/DEVELOPMENT.md).
 
  - **Wildcard domains and wildcard TLS are now required.**
    Editor sessions will not work without wildcard domains.
+ - **This update will reset users' home directories.**
+   Extensions will need to be reinstalled.
+   Home directories and installed extensions are now unique to individual projects, instead of being shared across projects.
 
 ### v0.0.20
 

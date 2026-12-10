@@ -77,11 +77,11 @@ const externallyLeasedProjectMountHandles: Map<string, RcMapLease<ProjectMountHa
  * (Hopefully) temporary, only needed to support publication workflow within Next.js
  */
 const ensureUserHomeDir = t.procedure
-  .input(reportingParse(zBaseUser))
+  .input(reportingParse(z.object({ user: zBaseUser, project: zBaseProject })))
   .output(reportingParse(z.object({ homeDir: z.string() })))
   .mutation(opts =>
     trackMutation(async () => {
-      return { homeDir: await ensureUserHomeDirImpl(opts.input) }
+      return { homeDir: await ensureUserHomeDirImpl(opts.input.user, opts.input.project) }
     }),
   )
 
