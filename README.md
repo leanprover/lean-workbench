@@ -52,8 +52,8 @@ as well as the **local address and port** on which the Workbench HTTP server sho
 The **wildcard URL** `https://*.lean.math.uni.edu` should resolve to the same machine.
 
 > [!IMPORTANT]
-> Whatever terminates HTTPS in front of the Workbench must send the requested public hostname (including the port if it's not 80 for http or 443 for https) in the `Host` header (and `X-Forwarded-Host` header, if applicable) that get forwarded to Workbench.
-> Workbench needs to know if a request was made to `your-domain.com`, to `pub.your-domain.com`, or to `session-2e39443c-42fa-40ad-8bed-2ce26aaf5945.your-domain.com`.
+> Whatever terminates HTTPS in front of the Workbench must send the requested public hostname (including the port if it's not 80 for http or 443 for https) in the `Host` header (and `X-Forwarded-Host` header, if applicable) that get forwarded to Workbench, and must forward WebSocket connections on every host.
+> Workbench needs to know if a request was made to `your-domain.com`, to `pub.your-domain.com`, or to `vsc-2e39443c-42fa-40ad-8bed-2ce26aaf5945.your-domain.com`.
 
 Workflows for two common cases are described below.
 
@@ -296,6 +296,11 @@ Otherwise, a partially written, corrupted database may be copied.
 See [doc/DEVELOPMENT.md](doc/DEVELOPMENT.md).
 
 ## Migration Notes
+
+### v0.0.21
+
+ - **Wildcard domains and wildcard TLS are now required.**
+   Editor sessions will not work without wildcard domains.
 
 ### v0.0.20
 

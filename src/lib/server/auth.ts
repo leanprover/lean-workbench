@@ -2,8 +2,9 @@ import 'server-only'
 
 import { adminEmail, devModePassword, findSuitableLabelName } from '@leanprover/workbench-shared'
 import { isDevMode } from '@leanprover/workbench-shared/node'
-import { betterAuth, generateId, type SocialProviders } from 'better-auth'
+import { betterAuth, type CookieOptions, generateId, type SocialProviders } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
+import { createAuthMiddleware } from 'better-auth/api'
 import { hashPassword } from 'better-auth/crypto'
 import { nextCookies } from 'better-auth/next-js'
 import crypto from 'crypto'
@@ -35,7 +36,7 @@ async function ensureAdminUserExists() {
   }
 }
 
-export function isHttps(config: ServerConfig) {
+export function isHttps(config: ServerConfig = getConfig()) {
   return config.baseUrl.startsWith('https://')
 }
 
@@ -52,6 +53,32 @@ export function isHttps(config: ServerConfig) {
 export function cookiePrefix(config: ServerConfig = getConfig()) {
   if (isHttps(config)) return '__Host-better-auth'
   return 'better-auth'
+}
+
+export function editorCredentialCookieName() {
+  return isHttps() ? '__Secure-workbench-vsc' : 'workbench-vsc'
+}
+
+/** Cookie options for custom cookies that can appear in the root domain or on subdomains
+(Currently, this is only the editor credential cookie.) */
+export function domainCookieOptions(
+  options: Omit<CookieOptions, 'prefix' | 'expires'> = {},
+): Omit<CookieOptions, 'prefix' | 'expires'> {
+  return {
+    domain: new URL(getConfig().baseUrl).hostname,
+    path: '/',
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: isHttps(),
+    ...options,
+  }
+}
+
+export function cookieString(name: string, value: string, options: Omit<CookieOptions, 'prefix' | 'expires'>) {
+  return [[name, value], ...Object.entries(options)]
+    .map(([k, v]) => (k === 'maxAge' ? `Max-Age=${v}` : typeof v === 'string' ? `${k}=${v}` : v === true ? k : null))
+    .filter(kv => kv !== null)
+    .join('; ')
 }
 
 async function createAuth() {
@@ -93,6 +120,14 @@ async function createAuth() {
         disableImplicitLinking: true,
       },
     },
+    hooks: {
+      after: createAuthMiddleware(async ctx => {
+        if (ctx.path.startsWith('/sign-out')) {
+          ctx.setCookie(editorCredentialCookieName(), '', domainCookieOptions({ maxAge: 0 }))
+        }
+      }),
+    },
+
     advanced: {
       // better-auth prepends `__Secure-` of its own when `useSecureCookies` is on,
       // leaving `__Host-` in the middle of the name, where it means nothing.

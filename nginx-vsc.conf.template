@@ -1,0 +1,96 @@
+# Support request refusal based on fetch metadata
+map "$http_sec_fetch_site\n$request_method\n$http_sec_fetch_mode\n$http_sec_fetch_dest" $disallow_as_cross_origin_vsc_fetch {
+    # Allow if `Sec-Fetch-Site` is `none` (user-initiated), `same-origin`, or absent (plain HTTP, very old browsers, non-browser clients)
+    "~^(none|same-origin)?\n" 0;
+    # Allow cross-site iframe requests (the `frame-ancestors` Content-Security-Policy prevents other sites from framing us)
+    "~^[^\n]+\n(GET|HEAD)\nnavigate\niframe\z" 0;
+    # Deny by default
+    default 1;
+}
+
+map "$http_host" "$app_origin" {
+    "~^vsc-[0-9a-f-]+\.(?<authority>.+)$" $APP_SCHEME://$authority;
+}
+
+# Cache for /api/auth-route/vs
+proxy_cache_path /var/cache/nginx_vsc_auth_route keys_zone=vsc_auth_route_cache:8m;
+
+server {
+    listen 3000;
+    server_name "~^vsc-(?<perspective_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.$APP_HOSTNAME_AS_NGINX_REGEX$";
+
+    # Valid request paths in workbench should never include non-printable characters.
+    # Defends against a family of http splitting attacks.
+    if ($uri ~ "[\x00-\x1f\x7f]") {
+        return 400;
+    }
+
+    # Reject requests from other origins (unless they're iframe navigation requests)
+    if ($disallow_as_cross_origin_vsc_fetch) {
+        return 403;
+    }
+
+    # Reject unexpected protocol-requests (allow same-origin websockets)
+    if ($disallow_as_unexpected_connection_switch) {
+        return 403;
+    }
+
+    # Restrict content embedding to same-origin + app origin
+    add_header Content-Security-Policy "frame-ancestors $app_origin 'self'" always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+
+    location = /_api/auth-route/vs {
+        internal;
+
+        proxy_pass http://127.0.0.1:3002/api/auth-route/vs;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Perspective-Id $perspective_id;
+
+        # Skip the original body (but keep the headers).
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+
+        # Cache successes to avoid hitting Next.js repeatedly.
+        # Authentication is cached on the session ID and all cookies,
+        # including the same-site session cookie that grants a user access.
+        # (We could extract just the session cookie, but this is simpler and cookies don't change often.)
+        proxy_cache vsc_auth_route_cache;
+        proxy_cache_key "$perspective_id:$http_cookie";
+        proxy_cache_valid 200 10m;
+    }
+
+    location / {
+        auth_request /_api/auth-route/vs;
+
+        # PROXY SETTINGS
+        auth_request_set $socket_path $upstream_http_x_socket_path;
+        proxy_pass http://unix:$socket_path:$request_uri;
+        proxy_http_version 1.1;
+        proxy_set_header Host "$http_host";
+        # code-server should not get the session cookie
+        proxy_set_header Cookie "";
+        # code-server rejects websocket connections that aren't from the exact origin it expects
+        # these headers could prevent code-server from comparing against the actual host
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-Port "";
+        proxy_set_header Forwarded "";
+
+        # prevent code-server from setting these headers
+        proxy_hide_header Set-Cookie;
+        proxy_hide_header Cross-Origin-Resource-Policy;
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_hide_header Access-Control-Allow-Credentials;
+        # prevent code-server from affecting nginx's behavior
+        proxy_ignore_headers X-Accel-Redirect X-Accel-Expires X-Accel-Limit-Rate X-Accel-Buffering X-Accel-Charset;
+
+        # Support WebSocket upgrades
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+
+        # Recommended by https://coder.com/docs/code-server/guide#using-lets-encrypt-with-nginx
+        proxy_set_header Accept-Encoding gzip;
+        # Leave connections open for 24h even if no bytes are sent.
+        proxy_read_timeout 86400;
+    }
+}

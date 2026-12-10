@@ -8,7 +8,7 @@ import type { ActionResponse } from '@/lib/util'
 import type { Project } from '@/prisma/generated/client'
 
 import { requireAuth, type User } from './auth'
-import { getConfig } from './config'
+import { getConfig, type ServerConfig } from './config'
 import { getDb } from './db'
 
 /** Wrap a server action so that its handler receives only schema-validated input.
@@ -56,6 +56,15 @@ export function canAccessProject(user: { id: string }, project: { userId: string
   return isOwner || (!!cfg.isPublicProjectSharingEnabled && project.isPublic)
 }
 
+/** Check that a perspective is associated with a user, and that the user can access the project with that perspective */
+export async function isPerspectiveValidForUser(userId: string, perspectiveId: string) {
+  const perspective = await getDb().projectPerspective.findUnique({
+    where: { id: perspectiveId },
+    select: { viewerId: true, project: { select: { userId: true, isPublic: true } } },
+  })
+  return perspective?.viewerId === userId && canAccessProject({ id: userId }, perspective.project)
+}
+
 /**
  * If a the given User can access <ownerName>/<projectName>,
  * return both the owner and project records.
@@ -94,4 +103,10 @@ export async function requireProjectOwner(userName: string, projectName: string)
   })
   if (!project) notFound()
   return { owner, project }
+}
+
+export function getVscUrl(perspectiveId: string, config: ServerConfig = getConfig()) {
+  const url = new URL(config.baseUrl)
+  url.hostname = `vsc-${perspectiveId}.${url.hostname}`
+  return url
 }

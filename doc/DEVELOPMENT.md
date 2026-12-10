@@ -128,10 +128,11 @@ make clean
 
 Three processes run inside the Docker container:
 
-1. **nginx** (background) — reverse proxy on port 3000, serving two origins.
-   On the app origin it routes VS Code WebSocket/HTTP traffic to per-session code-server
-   instances and sends everything else to the Next.js server.
-   On the publish origin it serves built publications as static files and nothing else.
+1. **nginx** (background) — reverse proxy on port 3000, serving three families of origins.
+   - On the app origin it sends most everything else to the Next.js server.
+   - On the `pub.` origin it serves built publications as static files and nothing else.
+   - On `vsc-<uuid>.` origins it routes VS Code WebSocket/HTTP traffic to per-session code-server
+     instances.
 
 2. **Next.js server** (background) — Next.js app on port 3002.
    Handles authentication, project CRUD API, and the setup UI.
@@ -150,6 +151,8 @@ The shards will all connect to a single shard coordinator in the single Next.js 
 | `src/instrumentation.ts` | Runs once at startup to initialize the Next.js server |
 | `src/prisma/migrations/` | Numbered SQL migration files, run in order at server startup |
 | `nginx.conf.template` | Reverse proxy config with dynamic per-session includes |
+| `nginx-vsc.conf.template` | Editor hosts |
+| `nginx-pub.conf.template` | Publication host |
 | `start.sh` | Container entrypoint: starts app + nginx + shard manager |
 | `install.sh` | End-user installer (generates Docker Compose files) |
 
@@ -289,7 +292,8 @@ All three can set cookies on the domain `dreamwidth.org`, and requests between t
 This is generally tenable: we're mitigating the worst of the "[cookie tossing](https://security.stackexchange.com/questions/67608/cookie-tossing-explained)" attacks with the `__Host-` cookie-name prefix.
 To make this work, we must:
  - Make sure endpoints defend themselves against CSRF by checking the origin of all requests,
- - Ensure we never set `Domain=` cookies,
+ - Ensure we never set `Domain=` cookies that are accepted by the app itself,
+ - Ensure betterAuth only trusts the app's domain,
  - Defend against [clickjacking](https://en.wikipedia.org/wiki/Clickjacking).
 
 ### Testing origin separation
