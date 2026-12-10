@@ -42,6 +42,8 @@ if [ ! -x "$ELAN_HOME/bin/elan" ]; then
 else
   echo "[seed-volume] elan already installed."
 fi
+# Side effecting: creates $ELAN_HOME/settings.toml
+"$ELAN_HOME/bin/elan" show > /dev/null
 
 # ------
 if (( INSTALL_TOOLCHAIN )); then
