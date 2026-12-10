@@ -97,13 +97,6 @@ export class ShardCoordinator {
     await shardConnection.killSession.mutate({ projectId, perspectiveId })
   }
 
-  /** Return the path to `perspectiveId`'s VS Code UDS if `userId` is allowed to view it,
-   * else `undefined`. */
-  async socketPathForViewer(userId: string, perspectiveId: string): Promise<string | undefined> {
-    const response = await shardConnection.getSocketPath.query({ perspectiveId })
-    return response?.viewerId === userId ? response.socketPath : undefined
-  }
-
   async ensureHomeDirectory(user: User) {
     return shardConnection.ensureUserHomeDir.mutate(user)
   }
