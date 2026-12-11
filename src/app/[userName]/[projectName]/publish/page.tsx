@@ -9,7 +9,7 @@ import { getConfig, isPublishingEnabled } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
 import { durablePublicationUrl, publicationUrl, publishTrackingKey } from '@/lib/server/publish'
 import { requireProjectOwner } from '@/lib/server/util'
-import { detectViews, PUBLISH_MANIFEST_FILE } from '@/lib/server/views'
+import { describeView, detectViews, PUBLISH_MANIFEST_FILE, VIEW_DISPLAY_NAMES } from '@/lib/server/views'
 
 import { type PublicationInfo, PublishCard } from './PublishCard'
 
@@ -41,7 +41,7 @@ export default async function PublishPage({ params: params_ }: { params: Promise
   // A project that declares no manifest has no publishing interface at all.
   if (manifest.type === 'missing') notFound()
   const publications = await getDb().publication.findMany({ where: { projectId: project.id } })
-  const publishable = manifest.type === 'declared' ? manifest.views.filter(v => 'error' in v || v.plan) : []
+  const publishable = manifest.type === 'declared' ? manifest.views.filter(v => v.id === 'verso') : []
 
   const publicationFor = (kind: string): PublicationInfo | undefined => {
     const publication = publications.find(p => p.kind === kind)
@@ -71,8 +71,8 @@ export default async function PublishPage({ params: params_ }: { params: Promise
           userName={owner.name}
           projectName={project.name}
           kind={view.id}
-          displayName={view.displayName}
-          detail={'error' in view ? { error: view.error } : { description: view.description }}
+          displayName={VIEW_DISPLAY_NAMES[view.id]}
+          detail={'error' in view ? { error: view.error } : { description: describeView(view) }}
           publication={publicationFor(view.id)}
           trackingKey={publishTrackingKey(project.id, view.id)}
         />

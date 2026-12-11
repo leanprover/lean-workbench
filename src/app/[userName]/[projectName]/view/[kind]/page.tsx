@@ -10,7 +10,7 @@ import { requireAuth } from '@/lib/server/auth'
 import { getConfig, isPublishingEnabled } from '@/lib/server/config'
 import { publicationUrl } from '@/lib/server/publish'
 import { getProjectForViewer } from '@/lib/server/util'
-import { detectViews, VIEWS } from '@/lib/server/views'
+import { detectViews, isViewKind } from '@/lib/server/views'
 
 export const instant = false
 
@@ -24,8 +24,8 @@ type Params = z.infer<typeof zParams>
 
 /** Show an alternate view of a workbench project.
  *
- * A view that doesn't have a live component redirects to the publication on the publish origin.
- * A view that does have a live component needs an account that can read the project. */
+ * A Verso view redirects to its publication on the publish origin.
+ * An app view needs an account that can read the project. */
 export default async function ViewPage({ params: params_ }: { params: Promise<Params> }) {
   // Reading the project directory is too expensive for prerendering or a <Link> prefetch.
   await connection()
@@ -35,11 +35,10 @@ export default async function ViewPage({ params: params_ }: { params: Promise<Pa
   if (!parsed.success) notFound()
   const { userName, projectName, kind } = parsed.data
 
-  const definition = VIEWS.find(v => v.id === kind)
-  if (!definition) notFound()
+  if (!isViewKind(kind)) notFound()
 
-  if (!definition.live) {
-    if (!definition.plan || !isPublishingEnabled(getConfig())) notFound()
+  if (kind === 'verso') {
+    if (!isPublishingEnabled(getConfig())) notFound()
     redirect(publicationUrl(userName, projectName, kind) as Route)
   }
 
@@ -56,6 +55,6 @@ export default async function ViewPage({ params: params_ }: { params: Promise<Pa
   if (!view) notFound()
   if ('error' in view) return <ErrorBox>{view.error}</ErrorBox>
 
-  // No view is live yet, so nothing reaches this.
+  // App views are not served yet.
   notFound()
 }
