@@ -14,7 +14,9 @@ import path from 'node:path'
 import { ALPHANUM_NAME_RE } from '@leanprover/workbench-shared'
 import {
   assertIsDir,
+  bindReadOnly,
   BWRAP_ARGS,
+  chownTree,
   exe,
   existsAsync,
   getElanDir,
@@ -22,6 +24,9 @@ import {
   getTemplatesDir,
   readJson,
   type SCRIPT_STEPS,
+  SETPRIV_ARGS,
+  USER_GID,
+  USER_UID,
 } from '@leanprover/workbench-shared/node'
 import z from 'zod'
 
@@ -46,7 +51,9 @@ export const setup = async () => {
   }
 
   await fs.mkdir(repoDir, { recursive: true })
+  await fs.chown(repoDir, USER_UID, USER_GID)
   await fs.mkdir(homeDir, { recursive: true })
+  await fs.chown(homeDir, USER_UID, USER_GID)
 }
 
 export const onExit = async () => {
@@ -118,6 +125,7 @@ export const steps: SCRIPT_STEPS = [
           const pkgDest = path.join(packageSetDir, pkgName, '.lake', 'packages')
           await fs.mkdir(pkgDest, { recursive: true })
           await fs.rename(path.join(repoDir, '.lake', 'packages', pkgName), path.join(pkgDest, pkgName))
+          await chownTree(path.join(packageSetDir, pkgName))
         }
         await fs.writeFile(path.join(packageSetDir, 'packages.txt'), packages.join('\n'))
       } else {
@@ -185,9 +193,10 @@ function bwrap(...cmd: string[]) {
     'bwrap',
     // prettier-ignore
     [ ...BWRAP_ARGS,
-      '--ro-bind', elanDir, elanDir,
+      ...bindReadOnly(elanDir),
       '--bind', repoDir, '/repo',
       // Lake needs a home dir for .cache
+      '--dir', '/home',
       '--bind', homeDir, '/home/build',
       '--setenv', 'HOME', '/home/build',
       '--setenv', 'ELAN_HOME', elanDir,
@@ -197,7 +206,7 @@ function bwrap(...cmd: string[]) {
       '--setenv', 'GIT_TERMINAL_PROMPT', '0',
       '--setenv', 'GIT_SSH_COMMAND', 'ssh -o BatchMode=yes',
       '--chdir', '/repo',
-      '--', ...cmd
+      '--', ...SETPRIV_ARGS, '--', ...cmd
     ],
   )
 }
