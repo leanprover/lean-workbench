@@ -239,13 +239,13 @@ current contents and served anonymously from a separate origin at a stable URL.
 
 ### Declaring what a project publishes
 
-A project is publishable when its root holds `workbench-publish.json`,
+A project is publishable when its root holds `workbench-publish.toml`,
 whose top level maps each artifact kind to that kind's configuration:
 
-```json
-{
-  "verso": { "genre": "manual", "exe": "generate-book" }
-}
+```toml
+[verso]
+genre = "manual"
+exe = "generate-book"
 ```
 
 A key naming an unknown kind of publication is ignored.
@@ -312,7 +312,7 @@ Having our development application use `workbench.localhost:3000` and `*.workben
 To test this:
 
 1. Log in at `http://workbench.localhost:3000`,
-   open a project whose root has a `workbench-publish.json`,
+   open a project whose root has a `workbench-publish.toml`,
    and publish it from its **Publish** page.
 2. Open `http://pub.workbench.localhost:3000/alice/basic-book/verso/`.
    It renders while logged out, and in a browser that has never authenticated,

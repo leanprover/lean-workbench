@@ -4,23 +4,24 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { describeValue, LAKE_TARGET_RE } from '@leanprover/workbench-shared'
+import { parse as parseToml } from 'smol-toml'
 import z from 'zod'
 
 /**
  * A project declares the views it supports in a manifest at its root,
  * whose top level maps each view's id to that view's configuration:
  *
- * ```json
- * {
- *   "verso": { "genre": "manual", "exe": "generate-book" }
- * }
+ * ```toml
+ * [verso]
+ * genre = "manual"
+ * exe = "generate-book"
  * ```
  *
  * One project may declare several views.
  * A key naming no {@link ViewDefinition} registered here is ignored rather than rejected,
  * since a project may be shared with a workbench that knows more views than this one.
  */
-export const PUBLISH_MANIFEST_FILE = 'workbench-publish.json'
+export const PUBLISH_MANIFEST_FILE = 'workbench-publish.toml'
 
 /** One way of presenting a project.
  *
@@ -72,7 +73,7 @@ const versoView: ViewDefinition<z.infer<typeof zVersoConfig>> = {
 
 export const VIEWS: readonly ViewDefinition[] = [versoView]
 
-/** One view that a project declares in its `workbench-publish.json`,
+/** One view that a project declares in its manifest.
  * in the form the publish page and the view route use:
  * a description and, for a published view, how to build it;
  * or, if the project's entry is invalid, the error to show the owner. */
@@ -85,8 +86,6 @@ export type DeclaredView = {
 /** What a project's manifest says it supports. */
 export type PublishManifest =
   { type: 'missing' } | { type: 'invalid'; error: string } | { type: 'declared'; views: DeclaredView[] }
-
-const zManifest = z.record(z.string(), z.unknown())
 
 function publishManifestPath(projectDir: string): string {
   return path.join(projectDir, PUBLISH_MANIFEST_FILE)
@@ -141,7 +140,7 @@ export async function hasPublishManifest(projectDir: string): Promise<boolean> {
   return !!(await fs.lstat(publishManifestPath(projectDir)).catch(() => undefined))
 }
 
-/** Read `<projectDir>/workbench-publish.json` and resolve the views it declares.
+/** Read the publication manifest and resolve the views it declares.
  *
  * A manifest the owner can fix is reported rather than thrown,
  * both when the file as a whole is unusable
@@ -150,24 +149,16 @@ export async function detectViews(projectDir: string): Promise<PublishManifest> 
   const file = await readPublishManifest(projectDir)
   if (file.type !== 'read') return file
 
-  let json: unknown
+  let manifest: Record<string, unknown>
   try {
-    json = JSON.parse(file.text)
+    manifest = parseToml(file.text)
   } catch (e) {
-    return { type: 'invalid', error: `${PUBLISH_MANIFEST_FILE} is not valid JSON: ${String(e)}` }
-  }
-
-  const manifest = zManifest.safeParse(json)
-  if (!manifest.success) {
-    return {
-      type: 'invalid',
-      error: `${PUBLISH_MANIFEST_FILE} must hold a JSON object mapping view ids to their configuration`,
-    }
+    return { type: 'invalid', error: `${PUBLISH_MANIFEST_FILE} is not valid TOML: ${String(e)}` }
   }
 
   return {
     type: 'declared',
-    views: VIEWS.filter(view => view.id in manifest.data).map(view => detectView(view, manifest.data[view.id])),
+    views: VIEWS.filter(view => view.id in manifest).map(view => detectView(view, manifest[view.id])),
   }
 }
 
@@ -184,8 +175,10 @@ function detectView(view: ViewDefinition, entry: unknown): DeclaredView {
 /** Say what is wrong with one entry and where, in terms of the file the author wrote.
  * Zod's own messages name neither the manifest nor the offending value's location. */
 function describeIssue(viewId: string, issue: z.core.$ZodIssue): string {
-  const path = [viewId, ...issue.path].map(seg => (typeof seg === 'number' ? `[${seg}]` : `.${String(seg)}`)).join('')
-  const where = `in JSON path \`${path}\``
+  const key = [viewId, ...issue.path]
+    .map((seg, i) => (typeof seg === 'number' ? `[${seg}]` : `${i ? '.' : ''}${String(seg)}`))
+    .join('')
+  const where = `at key \`${key}\``
   switch (issue.code) {
     case 'invalid_type':
       return `Expected ${issue.expected}, found ${describeValue(issue.input)} ${where}`
