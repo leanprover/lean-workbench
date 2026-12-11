@@ -82,6 +82,7 @@ done
 for pkg_dir in "$PACKAGE_SET_DIR"/*/; do
   basename "$pkg_dir"
 done > "$PACKAGE_SET_DIR/packages.txt"
+chown 61347:61347 -R "$PACKAGE_SET_DIR"/*/
 
 echo "[[ progress 7/8 Constructing template ]]"
 TEMPLATE_DIR="$WORK_DIR/template"

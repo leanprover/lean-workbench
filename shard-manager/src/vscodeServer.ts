@@ -14,11 +14,16 @@ import {
   type WorkspaceMetadata,
 } from '@leanprover/workbench-shared'
 import {
+  bindReadOnly,
   BWRAP_ARGS,
   bwrapHomeDir,
+  execFileAsync,
   getElanDir,
   getOpenVscodeServerDir,
   isDevMode,
+  SETPRIV_ARGS,
+  USER_GID,
+  USER_UID,
   VSC_SOCKET_BASE_DIR,
   vscSocketPath,
   waitForFileToExist,
@@ -206,6 +211,7 @@ export class VscodeServerHandle implements AsyncDisposable {
     this.startCalled = true
     ;(async () => {
       await fs.mkdir(this.sandboxSocketDir, { recursive: true })
+      await fs.chown(this.sandboxSocketDir, USER_UID, USER_GID)
       this.disposables.defer(async () => {
         await fs.rm(this.sandboxSocketDir, { recursive: true, force: true })
       })
@@ -217,6 +223,8 @@ export class VscodeServerHandle implements AsyncDisposable {
       const vscUserDataDir = path.join(homeDir, '.local', 'share', 'code-server')
       await ensureMachineSettings(vscUserDataDir)
       await ensureUserSettings(vscUserDataDir)
+      // TODO FIX: move this out of the server handle altogether
+      await execFileAsync('chown', ['-R', `${USER_UID}:${USER_GID}`, '--', path.join(homeDir, '.local')])
 
       const sandboxHomeDir = bwrapHomeDir(this.viewer.name)
       const sandboxProjectDir = bwrapProjectDir(this.project.name)
@@ -233,14 +241,15 @@ export class VscodeServerHandle implements AsyncDisposable {
       const proc = spawn(
         'bwrap',
         // prettier-ignore
-        [
-          ...BWRAP_ARGS,
-          '--ro-bind', getOpenVscodeServerDir(), getOpenVscodeServerDir(),
-          '--ro-bind', getElanDir(), getElanDir(),
+        [...BWRAP_ARGS,
+          ...bindReadOnly(getOpenVscodeServerDir()),
+          ...bindReadOnly(getElanDir()),
+          '--dir', '/home',
           '--bind', homeDir, sandboxHomeDir,
+          '--dir', '/workspace',
           '--bind', collabSockDir, BWRAP_COLLAB_SOCK_DIR,
           '--bind', this.sandboxSocketDir, '/workspace/.vscode-server',
-          '--ro-bind-data', '3', BWRAP_METADATA_PATH,
+          '--perms', '0644', '--ro-bind-data', '3', BWRAP_METADATA_PATH,
           '--setenv', 'HOME', sandboxHomeDir,
           '--setenv', 'ELAN_HOME', getElanDir(),
           '--setenv', 'PATH', `${getElanDir()}/bin:/usr/local/bin:/usr/bin:/bin`,
@@ -253,7 +262,7 @@ export class VscodeServerHandle implements AsyncDisposable {
           '--setenv', 'GIT_CONFIG_VALUE_0', '*',
           ...devArgs,
           ...projectBindArgs,
-          '--',
+          '--', ...SETPRIV_ARGS, '--',
           path.join(getOpenVscodeServerDir(), 'bin', 'code-server'),
           '--socket', `/workspace/.vscode-server/${VSCODE_SOCKET_FILENAME}`,
           '--auth', 'none',

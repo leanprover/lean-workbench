@@ -9,7 +9,15 @@ import {
   bwrapProjectDir,
   COLLAB_SOCKET_FILENAME,
 } from '@leanprover/workbench-shared'
-import { BWRAP_ARGS, getCollabServerDir, waitForFileToExist } from '@leanprover/workbench-shared/node'
+import {
+  bindReadOnly,
+  BWRAP_ARGS,
+  getCollabServerDir,
+  SETPRIV_ARGS,
+  USER_GID,
+  USER_UID,
+  waitForFileToExist,
+} from '@leanprover/workbench-shared/node'
 
 /** Manages a collaboration server instance.
  * Non-reusable; construct a new handle to start a new server. */
@@ -58,7 +66,9 @@ export class CollabServerHandle implements AsyncDisposable {
     }
     this.starting = (async () => {
       await fs.mkdir(this.dataDir, { recursive: true })
+      await fs.chown(this.dataDir, USER_UID, USER_GID)
       await fs.mkdir(this.socketDir, { recursive: true })
+      await fs.chown(this.socketDir, USER_UID, USER_GID)
       this.disposables.defer(async () => {
         await fs.rm(this.socketDir, { recursive: true, force: true })
       })
@@ -71,11 +81,12 @@ export class CollabServerHandle implements AsyncDisposable {
           ...BWRAP_ARGS,
           // We don't need internet access.
           '--unshare-net',
-          '--ro-bind', getCollabServerDir(), getCollabServerDir(),
+          ...bindReadOnly(getCollabServerDir()),
+          '--dir', '/workspace',
           '--bind', this.dataDir, BWRAP_COLLAB_DATA_DIR,
           '--bind', this.socketDir, BWRAP_COLLAB_SOCK_DIR,
           ...this.projectBindArgs,
-          '--',
+          '--', ...SETPRIV_ARGS, '--',
           '/usr/bin/node',
           path.join(getCollabServerDir(), 'dist', 'server.js'),
           sandboxProjectDir,

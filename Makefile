@@ -51,6 +51,7 @@ test:
 
 DOCKER_RUN = docker run --rm --init --tty \
 	--cap-add SYS_ADMIN \
+	--cap-add NET_ADMIN \
 	--security-opt seccomp=unconfined \
 	--security-opt apparmor=unconfined \
 	--security-opt systempaths=unconfined \

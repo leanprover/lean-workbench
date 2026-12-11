@@ -190,6 +190,7 @@ services:
     volumes:
       - ./data:/data${ENV_FILE_SECTION}
     cap_add:
+      - NET_ADMIN
       - SYS_ADMIN
     security_opt:
       - seccomp=unconfined
