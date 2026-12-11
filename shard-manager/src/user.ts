@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import type { BaseProject, BaseUser } from '@leanprover/workbench-shared'
-import { existsAsync, getPerspectiveHomeDir } from '@leanprover/workbench-shared/node'
+import { chownTree, existsAsync, getPerspectiveHomeDir } from '@leanprover/workbench-shared/node'
 
 /** Create a persistent home directory for the given user,
  * seeding a global Git identity from their profile when available. */
@@ -21,6 +21,7 @@ export async function provisionUserHome(user: BaseUser, project: BaseProject): P
   const gitConfigDir = path.join(homeDir, '.config', 'git')
   await fs.mkdir(gitConfigDir, { recursive: true })
   await fs.writeFile(path.join(gitConfigDir, 'config'), userBlock.join('\n') + '\n')
+  await chownTree(homeDir)
 }
 
 export async function ensureUserHomeDir(user: BaseUser, project: BaseProject) {

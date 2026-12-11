@@ -22,7 +22,8 @@ It is written with IT staff/system administrators in mind.
 - A Linux machine (or VM)
   - 3 GiB of RAM per concurrent user is recommended.
   - A dedicated machine (hosting nothing else) is recommended:
-    the Workbench container runs with elevated privileges.
+    the Workbench container runs with elevated privileges,
+    and a user with a specific user ID would be able to access user data.
   - A significant swap disk (at least 12 GiB, and up to half the available RAM):
     while the default for web servers is often to not configure swap,
     this interacts badly with Lean's reliance on large memory-mapped files.
@@ -304,6 +305,19 @@ See [doc/DEVELOPMENT.md](doc/DEVELOPMENT.md).
  - **This update will reset users' home directories.**
    Extensions will need to be reinstalled.
    Home directories and installed extensions are now unique to individual projects, instead of being shared across projects.
+ - **This update requires manual migration.**
+   In the workbench root directory, the `docker-compose.yml` file needs to be edited such that the line
+   `- NET_ADMIN` appears below the line `- SYS_ADMIN`.
+
+   After that, the following commands need to be run in the workbench root directory:
+
+   ```sh
+   docker compose down
+   sudo chown 61347:61347 -R data/workspaces/*/*
+   sudo chown 61347:61347 -R data/package-sets/*/*
+   docker compose pull
+   docker compose up -d
+   ```
 
 ### v0.0.20
 

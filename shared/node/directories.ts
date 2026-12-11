@@ -104,3 +104,20 @@ export const VSC_SOCKET_BASE_DIR = '/tmp/vsc-sockets/'
 export function vscSocketPath(perspectiveId: string) {
   return path.join(VSC_SOCKET_BASE_DIR, perspectiveId + '.sock')
 }
+
+export function bindReadOnly(file: string) {
+  const segments = path
+    .normalize(file)
+    .split(path.sep)
+    .filter(x => x !== '')
+  segments.pop() // remove file, leaving only directories
+  return [
+    ...segments.flatMap((_seg, i) => {
+      const dir = path.join(path.sep, ...segments.slice(0, i + 1))
+      return ['--dir', dir]
+    }),
+    '--ro-bind',
+    file,
+    file,
+  ]
+}
