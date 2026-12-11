@@ -40,7 +40,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
     return <PublicProfile viewer={viewerSession.user} user={user} />
   }
 
-  const canPublishHere = isPublishingEnabled(getConfig())
+  const publishingEnabled = isPublishingEnabled(getConfig())
   const [userProjects, otherProjects] = await Promise.all([
     Promise.all(
       (
@@ -62,7 +62,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
           const projectDir = getProjectDir(user, p.id)
           return {
             ...p,
-            canPublish: canPublishHere && (await hasPublishManifest(projectDir)),
+            canPublish: publishingEnabled && (await hasPublishManifest(projectDir)),
             appUrl: (await declaresApp(projectDir)) ? viewPath(user.name, p.name, 'app') : undefined,
           }
         }),

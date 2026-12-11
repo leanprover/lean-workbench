@@ -5,16 +5,17 @@ import { getProjectDir } from '@leanprover/workbench-shared/node'
 import z from 'zod'
 
 import { getConfig, isPublishingEnabled } from '@/lib/server/config'
-import { deletePublications, startPublish } from '@/lib/server/publish'
+import { deletePublications, startAppBuild, startPublish } from '@/lib/server/publish'
 import { requireProjectOwner, serverAction, submitAction } from '@/lib/server/util'
 import { detectViews, versoPlan } from '@/lib/server/views'
 import { type ActionResponse } from '@/lib/util'
 
-const zPublishTarget = z.object({
+const zProjectTarget = z.object({
   userName: zUserName,
   projectName: zProjectName,
-  kind: z.string(),
 })
+
+const zPublishTarget = zProjectTarget.extend({ kind: z.string() })
 
 /** Build and publish one of the project's declared views. */
 export const startPublishing = submitAction(
@@ -42,3 +43,19 @@ export const unpublish = serverAction(zPublishTarget, async ({ userName, project
   await deletePublications({ projectId: project.id, kind })
   return { ok: undefined }
 })
+
+/** Run the app's build command, which builds the project in place. */
+export const startAppBuilding = submitAction(
+  zProjectTarget,
+  async ({ userName, projectName }): Promise<ActionResponse<boolean>> => {
+    if (!isPublishingEnabled(getConfig())) return { error: 'Publishing is not configured on this server.' }
+
+    const { owner, project } = await requireProjectOwner(userName, projectName)
+    const manifest = await detectViews(getProjectDir(owner, project.id))
+    const view = manifest.type === 'declared' && manifest.views.find(v => v.id === 'app')
+    if (!view) return { error: 'This project no longer declares an app.' }
+    if ('error' in view) return { error: view.error }
+    if (view.id !== 'app' || !view.config.build) return { error: 'This app declares no build command.' }
+    return startAppBuild(owner, project, view.config.build)
+  },
+)
