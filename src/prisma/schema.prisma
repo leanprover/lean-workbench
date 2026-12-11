@@ -133,7 +133,7 @@ model Publication {
   id        String   @id
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   projectId String
-  /// Artifact kind, matching a key in the project's `workbench-publish.json`.
+  /// Artifact kind, matching a key in the project's `workbench-publish.toml`.
   kind      String
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
