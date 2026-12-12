@@ -196,7 +196,6 @@ function bwrap(...cmd: string[]) {
       ...bindReadOnly(elanDir),
       '--bind', repoDir, '/repo',
       // Lake needs a home dir for .cache
-      '--dir', '/home',
       '--bind', homeDir, '/home/build',
       '--setenv', 'HOME', '/home/build',
       '--setenv', 'ELAN_HOME', elanDir,

@@ -17,6 +17,8 @@ export const BWRAP_ARGS =
     '--ro-bind', '/etc', '/etc',
     '--ro-bind', path.join(getWorkbenchDir(),'workbench-data', 'passwd'), '/etc/passwd',
     '--ro-bind', path.join(getWorkbenchDir(),'workbench-data', 'group'), '/etc/group',
+    '--dir', '/home',
+    '--dir', '/workspace',
     // TeX format files
     '--ro-bind', '/var/lib/texmf', '/var/lib/texmf',
     '--proc', '/proc',

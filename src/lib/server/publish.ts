@@ -129,7 +129,6 @@ export async function startPublish(
       '--dir', '/publish',
       '--ro-bind', getScriptsDir(), SANDBOX_SCRIPTS_DIR,
       // `lake` needs a writable home for its caches.
-      '--dir', '/home',
       '--bind', homeDir, sandboxHomeDir,
       '--bind', stagingDir, SANDBOX_OUT_DIR,
       '--setenv', 'HOME', sandboxHomeDir,

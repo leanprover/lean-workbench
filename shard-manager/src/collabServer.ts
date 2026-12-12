@@ -82,7 +82,6 @@ export class CollabServerHandle implements AsyncDisposable {
           // We don't need internet access.
           '--unshare-net',
           ...bindReadOnly(getCollabServerDir()),
-          '--dir', '/workspace',
           '--bind', this.dataDir, BWRAP_COLLAB_DATA_DIR,
           '--bind', this.socketDir, BWRAP_COLLAB_SOCK_DIR,
           ...this.projectBindArgs,
