@@ -23,7 +23,7 @@ It is written with IT staff/system administrators in mind.
   - 3 GiB of RAM per concurrent user is recommended.
   - A dedicated machine (hosting nothing else) is recommended:
     the Workbench container runs with elevated privileges,
-    and a user with a specific user ID would be able to access user data.
+    and other normal users on the machine can read (and, in some cases, modify) Workbench user data.
   - A significant swap disk (at least 12 GiB, and up to half the available RAM):
     while the default for web servers is often to not configure swap,
     this interacts badly with Lean's reliance on large memory-mapped files.
