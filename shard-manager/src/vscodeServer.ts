@@ -17,7 +17,6 @@ import {
   bindReadOnly,
   bwrapHomeDir,
   bwrapStdio,
-  execFileAsync,
   getElanDir,
   getOpenVscodeServerDir,
   isDevMode,
@@ -32,74 +31,6 @@ import {
 import { getBaseUrl } from './env.ts'
 import { readProcesses } from './proc.ts'
 import { ensureUserHomeDir } from './user.ts'
-
-/** Create a VSCode machine settings file if one doesn't exist. */
-async function ensureMachineSettings(serverDataDir: string): Promise<void> {
-  const machineSettingsDir = path.join(serverDataDir, 'Machine')
-  const machineSettingsFile = path.join(machineSettingsDir, 'settings.json')
-  try {
-    await fs.access(machineSettingsFile)
-  } catch {
-    await fs.mkdir(machineSettingsDir, { recursive: true })
-    await fs.writeFile(
-      machineSettingsFile,
-      JSON.stringify(
-        {
-          // Start with a blank tab
-          'workbench.startupEditor': 'none',
-          // Crucial for collaborative editing.
-          // All users share a writable mount of the project.
-          // When two users try to save to disk around the same time
-          // (manually, or because they have auto-save on), a race occurs.
-          // U0 saves and updates the on-disk mtime.
-          // U1 attempts to save, but VSCode detects that the mtime is after U1's last save,
-          // and produces an error message.
-          // This setting instructs VSCode to ignore the mtime and just write.
-          // There is an integrity issue:
-          // if U3 uses non-collaborative tooling (e.g. a CLI tool on the terminal) to change the file in the meantime,
-          // those edits will be lost.
-          // FIXME: inform users about this risk, and attempt detection in collab-server.
-          'files.saveConflictResolution': 'overwriteFileOnDisk',
-          // Auto-save on every keystroke interferes with collaborative editing state.
-          'files.autoSave': 'off',
-          // We run code-server with --disable-proxy, so accessing forwarded ports just 403s
-          'remote.autoForwardPorts': false,
-        },
-        null,
-        2,
-      ) + '\n',
-    )
-  }
-}
-
-async function ensureUserSettings(serverDataDir: string): Promise<void> {
-  const userSettingsDir = path.join(serverDataDir, 'User')
-  const userSettingsFile = path.join(userSettingsDir, 'settings.json')
-  try {
-    await fs.access(userSettingsDir)
-  } catch {
-    await fs.mkdir(userSettingsDir, { recursive: true })
-    await fs.writeFile(
-      userSettingsFile,
-      JSON.stringify(
-        {
-          // Disable telemetry for vscode and well-behaved extensions
-          'telemetry.telemetryLevel': 'off',
-          'workbench.enableExperiments': false,
-          // Don't show vscode "what's new" content or release notes
-          'update.mode': 'none',
-          'update.showReleaseNotes': false,
-          // Hide the secondary sidebar (copilot chat) by default
-          'workbench.secondarySideBar.defaultVisibility': 'hidden',
-          // Don't show Copilot icon or create copilot log files
-          'chat.disableAIFeatures': true,
-        },
-        null,
-        2,
-      ) + '\n',
-    )
-  }
-}
 
 async function waitForSocket(socketPath: string, timeoutMs = 10_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
@@ -219,12 +150,6 @@ export class VscodeServerHandle implements AsyncDisposable {
       // The viewer's home directory persists their VS Code configuration and extensions:
       // `code-server` defaults `--user-data-dir` to `$HOME/.local/share/code-server`.
       const homeDir = await ensureUserHomeDir(this.viewer, this.project)
-
-      const vscUserDataDir = path.join(homeDir, '.local', 'share', 'code-server')
-      await ensureMachineSettings(vscUserDataDir)
-      await ensureUserSettings(vscUserDataDir)
-      // TODO FIX: move this out of the server handle altogether
-      await execFileAsync('chown', ['-R', `${USER_UID}:${USER_GID}`, '--', path.join(homeDir, '.local')])
 
       const sandboxHomeDir = bwrapHomeDir(this.viewer.name)
       const sandboxProjectDir = bwrapProjectDir(this.project.name)
