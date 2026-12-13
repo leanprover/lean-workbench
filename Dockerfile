@@ -109,7 +109,7 @@ FROM base AS runner-base
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         nginx git bubblewrap gettext-base rsync \
-        build-essential jq \
+        build-essential jq python3 \
         texlive-latex-base texlive-latex-recommended texlive-latex-extra \
         texlive-pictures texlive-fonts-recommended texlive-fonts-extra \
         texlive-luatex texlive-xetex texlive-plain-generic \
