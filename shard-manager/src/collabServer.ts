@@ -11,9 +11,9 @@ import {
 } from '@leanprover/workbench-shared'
 import {
   bindReadOnly,
-  BWRAP_ARGS,
+  bwrapStdio,
   getCollabServerDir,
-  SETPRIV_ARGS,
+  SETPRIV_BWRAP_ARGS,
   USER_GID,
   USER_UID,
   waitForFileToExist,
@@ -75,22 +75,22 @@ export class CollabServerHandle implements AsyncDisposable {
 
       const sandboxProjectDir = bwrapProjectDir(this.project.name)
       const proc = spawn(
-        'bwrap',
+        'setpriv',
         // prettier-ignore
         [
-          ...BWRAP_ARGS,
+          ...SETPRIV_BWRAP_ARGS,
           // We don't need internet access.
           '--unshare-net',
           ...bindReadOnly(getCollabServerDir()),
           '--bind', this.dataDir, BWRAP_COLLAB_DATA_DIR,
           '--bind', this.socketDir, BWRAP_COLLAB_SOCK_DIR,
           ...this.projectBindArgs,
-          '--', ...SETPRIV_ARGS, '--',
+          '--', 
           '/usr/bin/node',
           path.join(getCollabServerDir(), 'dist', 'server.js'),
           sandboxProjectDir,
         ],
-        { stdio: 'inherit' },
+        { stdio: await bwrapStdio() },
       )
       proc.on('error', err => {
         console.error(`error in ${this.description}: ${String(err)}`)

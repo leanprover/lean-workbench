@@ -306,10 +306,7 @@ See [doc/DEVELOPMENT.md](doc/DEVELOPMENT.md).
    Extensions will need to be reinstalled.
    Home directories and installed extensions are now unique to individual projects, instead of being shared across projects.
  - **This update requires manual migration.**
-   In the workbench root directory, the `docker-compose.yml` file needs to be edited such that the line
-   `- NET_ADMIN` appears below the line `- SYS_ADMIN`.
-
-   After that, the following commands need to be run in the workbench root directory:
+   The following commands need to be run in the workbench root directory:
 
    ```sh
    docker compose down

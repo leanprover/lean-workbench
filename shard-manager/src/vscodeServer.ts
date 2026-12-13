@@ -15,13 +15,13 @@ import {
 } from '@leanprover/workbench-shared'
 import {
   bindReadOnly,
-  BWRAP_ARGS,
   bwrapHomeDir,
+  bwrapStdio,
   execFileAsync,
   getElanDir,
   getOpenVscodeServerDir,
   isDevMode,
-  SETPRIV_ARGS,
+  SETPRIV_BWRAP_ARGS,
   USER_GID,
   USER_UID,
   VSC_SOCKET_BASE_DIR,
@@ -239,9 +239,9 @@ export class VscodeServerHandle implements AsyncDisposable {
         : []
 
       const proc = spawn(
-        'bwrap',
+        'setpriv',
         // prettier-ignore
-        [...BWRAP_ARGS,
+        [...SETPRIV_BWRAP_ARGS,
           ...bindReadOnly(getOpenVscodeServerDir()),
           ...bindReadOnly(getElanDir()),
           '--bind', homeDir, sandboxHomeDir,
@@ -260,7 +260,7 @@ export class VscodeServerHandle implements AsyncDisposable {
           '--setenv', 'GIT_CONFIG_VALUE_0', '*',
           ...devArgs,
           ...projectBindArgs,
-          '--', ...SETPRIV_ARGS, '--',
+          '--', 
           path.join(getOpenVscodeServerDir(), 'bin', 'code-server'),
           '--socket', `/workspace/.vscode-server/${VSCODE_SOCKET_FILENAME}`,
           '--auth', 'none',
@@ -285,7 +285,7 @@ export class VscodeServerHandle implements AsyncDisposable {
         ],
         // FIXME: pipe into a log file?
         // stdin, stdout, stderr, ro-bind-data
-        { stdio: ['inherit', 'inherit', 'inherit', 'pipe'] },
+        { stdio: await bwrapStdio(['inherit', 'inherit', 'inherit', 'pipe']) },
       )
       proc.on('error', err => {
         console.error(`error in ${this.description}: ${String(err)}`)

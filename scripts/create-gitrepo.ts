@@ -15,7 +15,7 @@ import { ALPHANUM_NAME_RE } from '@leanprover/workbench-shared'
 import {
   assertIsDir,
   bindReadOnly,
-  BWRAP_ARGS,
+  bwrapStdio,
   chownTree,
   exe,
   existsAsync,
@@ -24,7 +24,7 @@ import {
   getTemplatesDir,
   readJson,
   type SCRIPT_STEPS,
-  SETPRIV_ARGS,
+  SETPRIV_BWRAP_ARGS,
   USER_GID,
   USER_UID,
 } from '@leanprover/workbench-shared/node'
@@ -82,7 +82,7 @@ export const steps: SCRIPT_STEPS = [
       } catch {
         throw new Error(`Could not read 'lean-toolchain' in the project's root`)
       }
-      const availableToolchains = exe('elan', ['toolchain', 'list'], { captureStdout: true }).split('\n')
+      const availableToolchains = exe('elan', ['toolchain', 'list'], { stdio: 'capture' }).split('\n')
       if (!availableToolchains.includes(toolchain)) throw new Error(`Toolchain used by this project is not installed`)
     },
   },
@@ -178,21 +178,22 @@ export const report = async () => {
     const packageSetPlaced = path.join(getPackageSetsDir(), templateId)
     console.log(`  Package set:  ${packageSetPlaced}`)
     console.log(`  Packages:     ${numPackages}`)
-    const numOleans = exe('find', [packageSetPlaced, '-name', '*.olean'], { captureStdout: true })
+    const numOleans = exe('find', [packageSetPlaced, '-name', '*.olean'], { stdio: 'capture' })
       .split('\n')
       .filter(s => s.trim()).length
     console.log(`  .olean files: ${numOleans}`)
-    const totalSize = exe('du', ['-sh', packageSetPlaced], { captureStdout: true }).match(/[^\s]+/)?.[0]
+    const totalSize = exe('du', ['-sh', packageSetPlaced], { stdio: 'capture' }).match(/[^\s]+/)?.[0]
     console.log(`  Total size:   ${totalSize}`)
   }
 }
 
 const elanDir = getElanDir()
+const stdio = await bwrapStdio()
 function bwrap(...cmd: string[]) {
   exe(
-    'bwrap',
+    'setpriv',
     // prettier-ignore
-    [ ...BWRAP_ARGS,
+    [ ...SETPRIV_BWRAP_ARGS,
       ...bindReadOnly(elanDir),
       '--bind', repoDir, '/repo',
       // Lake needs a home dir for .cache
@@ -205,7 +206,8 @@ function bwrap(...cmd: string[]) {
       '--setenv', 'GIT_TERMINAL_PROMPT', '0',
       '--setenv', 'GIT_SSH_COMMAND', 'ssh -o BatchMode=yes',
       '--chdir', '/repo',
-      '--', ...SETPRIV_ARGS, '--', ...cmd
+      '--', ...cmd
     ],
+    { stdio },
   )
 }

@@ -7,14 +7,13 @@ import path from 'node:path'
 import { bwrapProjectDir } from '@leanprover/workbench-shared'
 import {
   bindReadOnly,
-  BWRAP_ARGS,
   bwrapHomeDir,
   existsAsync,
   getElanDir,
   getPublicationDir,
   getScriptsDir,
   makeTempBuildDir,
-  SETPRIV_ARGS,
+  SETPRIV_BWRAP_ARGS,
   USER_GID,
   USER_UID,
 } from '@leanprover/workbench-shared/node'
@@ -121,10 +120,11 @@ export async function startPublish(
   const emitter = startTrackedCommand(
     trackingKey,
     { kind: 'user', userId: owner.id },
-    'bwrap',
+    process.execPath,
     // prettier-ignore
     [
-      ...BWRAP_ARGS,
+      path.join(/*turbopackIgnore: true*/ getScriptsDir(), 'publish-sandbox.ts'),
+      ...SETPRIV_BWRAP_ARGS,
       ...bindReadOnly(elanDir),
       '--dir', '/publish',
       '--ro-bind', getScriptsDir(), SANDBOX_SCRIPTS_DIR,
@@ -141,7 +141,7 @@ export async function startPublish(
       '--setenv', 'GIT_CONFIG_VALUE_0', '*',
       ...mount.bindArgs,
       '--chdir', bwrapProjectDir(project.name),
-      '--', ...SETPRIV_ARGS, '--',
+      '--',
       path.join(SANDBOX_SCRIPTS_DIR, plan.script), SANDBOX_OUT_DIR, ...plan.args,
     ],
   )

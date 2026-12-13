@@ -49,6 +49,15 @@ mkdir -p "${LEAN_WORKBENCH_DATA_DIR}/workspaces" "${LEAN_WORKBENCH_DATA_DIR}/db"
 # Without this, `lake` invocations will loudly complain
 git config --global advice.detachedHead false
 
+# SANDBOX_USERNS is a bind-mounted user namespace that all sandboxes will join.
+# Accessed in shared/node/bwrap.ts, must match the definition there.
+SANDBOX_USERNS=/run/workbench-userns
+touch "$SANDBOX_USERNS"
+if ! unshare --user="$SANDBOX_USERNS" --map-users=1000:61347:1 --map-groups=1000:61347:1 true; then
+    printf "[start.sh] Could not create user namespace for sandboxes at %s.\n" "$SANDBOX_USERNS"
+    exit 1
+fi
+
 # Create an API key for the next server to authenticate to the shard manager
 (umask 077; openssl rand -base64 36 > "${LEAN_WORKBENCH_DATA_DIR}/shard-auth-secret")
 

@@ -1,3 +1,4 @@
+import type { StdioOptions } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
@@ -7,9 +8,18 @@ import { getWorkbenchDir } from './directories.ts'
  * manager, but in the short term, publication infrastructure also needs it.
  */
 
-/** Arguments that we pass to every bubblewrap sandbox before any other arguments. */
-export const BWRAP_ARGS =
+/** The file descriptor holding the user namespace that we use for sandboxes. */
+export const SANDBOX_USERNS_FD = 9
+/** Usern namespace that sandboxes run in.
+Created by start.sh, must match the definition there. */
+export const SANDBOX_USERNS = '/run/workbench-userns'
+
+/** Arguments that we pass to every sandbox before any other arguments.
+The sandbox call begins with `setpriv` */
+export const SETPRIV_BWRAP_ARGS =
   /* prettier-ignore */ [
+    '--reset-env', '--clear-groups', // Arguments to setpriv
+    'bwrap',
     '--ro-bind', '/usr', '/usr',
     '--ro-bind', '/lib', '/lib',
     '--ro-bind-try', '/lib64', '/lib64',
@@ -24,8 +34,13 @@ export const BWRAP_ARGS =
     '--proc', '/proc',
     '--dev', '/dev',
     '--perms', '1777', '--tmpfs', '/tmp',
+    '--userns', String(SANDBOX_USERNS_FD),
+    '--uid', '1000',
+    '--gid', '1000',
+    '--cap-drop', 'ALL',
     '--unshare-pid',
-    '--unshare-uts', '--hostname', 'workbench',
+    '--unshare-uts',
+    '--hostname', 'workbench',
     '--unshare-cgroup',
     '--unshare-ipc',
     // TODO(security): unshare-net but allow outgoing inet connections for VSC bwraps.
@@ -46,16 +61,16 @@ export function bwrapHomeDir(userName: string) {
 export const USER_UID = 61347
 export const USER_GID = 61347
 
-/** Intermediate call in bwrap that drops root privileges */
-export const SETPRIV_ARGS =
-  /* prettier-ignore */ [
-  'setpriv',
-  '--reuid', String(USER_UID),
-  '--regid', String(USER_GID),
-  '--clear-groups',
-  '--bounding-set=-all',
-  '--inh-caps=-all',
-]
+let sandboxUsernsFile: undefined | Promise<fs.FileHandle>
+/** Add the sandbox userspace to file descriptor #9, where bubblewrap will look for it. */
+export async function bwrapStdio(stdio: Exclude<StdioOptions, string> = ['inherit', 'inherit', 'inherit']) {
+  sandboxUsernsFile ??= fs.open(SANDBOX_USERNS, 'r')
+  const extended = [...stdio]
+  if (extended.length > SANDBOX_USERNS_FD) throw new Error('bwrapStdio: too many file descriptors')
+  while (extended.length < SANDBOX_USERNS_FD) extended.push('ignore')
+  extended[SANDBOX_USERNS_FD] = (await sandboxUsernsFile).fd
+  return extended
+}
 
 /** Recursively give a directory and subdirectories to the unprivileged workbench user.
 Must not be run on a tree that untrusted processes can be writing to. */
