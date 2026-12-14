@@ -35,6 +35,8 @@ export const SETPRIV_BWRAP_ARGS =
     '--dev', '/dev',
     '--perms', '1777', '--tmpfs', '/tmp',
     '--userns', String(SANDBOX_USERNS_FD),
+    // This inner UID/GID must match workbench-data/group, workbench-data/passwd, and the group created in start.sh
+    // It's chosen because 1000 it's normal to see this UID/GID in a standard linux setting.
     '--uid', '1000',
     '--gid', '1000',
     '--cap-drop', 'ALL',
@@ -58,7 +60,9 @@ export function bwrapHomeDir(userName: string) {
   return `/home/${userName}/`
 }
 
+/** The user id of sandboxed processes *outside* of the sandbox's user namespace. Chosen arbitrarily to be unusual and likely unused. */
 export const USER_UID = 61347
+/** The group id of sandboxed processes *outside* of the sandbox's user namespace. Chosen arbitrarily to be unusual and likely unused. */
 export const USER_GID = 61347
 
 let sandboxUsernsFile: undefined | Promise<fs.FileHandle>
