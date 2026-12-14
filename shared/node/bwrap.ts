@@ -10,7 +10,7 @@ import { getWorkbenchDir } from './directories.ts'
 
 /** The file descriptor holding the user namespace that we use for sandboxes. */
 export const SANDBOX_USERNS_FD = 9
-/** Usern namespace that sandboxes run in.
+/** User namespace that sandboxes run in.
 Created by start.sh, must match the definition there. */
 export const SANDBOX_USERNS = '/run/workbench-userns'
 
