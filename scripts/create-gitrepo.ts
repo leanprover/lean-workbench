@@ -50,6 +50,7 @@ export const setup = async () => {
     throw new Error(`Package set ${templateId} already exists`)
   }
 
+  await fs.chmod(workDir, 0o0711)
   await fs.mkdir(repoDir, { recursive: true })
   await fs.chown(repoDir, USER_UID, USER_GID)
   await fs.mkdir(homeDir, { recursive: true })
