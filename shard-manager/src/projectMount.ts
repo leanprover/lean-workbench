@@ -101,7 +101,9 @@ export async function buildProjectMount(
   const workDir = path.join(userDir, 'overlay-work', project.id)
   const mergedDir = path.join(userDir, 'overlay-merged', project.id)
   await Promise.all([fs.mkdir(mergedDir, { recursive: true }), fs.mkdir(workDir, { recursive: true })])
-  const options = `lowerdir=${lowerDirs.join(':')},upperdir=${projectDir},workdir=${workDir}`
+  // the userxattr option ensures overlayfs stores its metadata under the same namespace
+  // regardless of whether or not the host sees the container's root user as admin
+  const options = `lowerdir=${lowerDirs.join(':')},upperdir=${projectDir},workdir=${workDir},userxattr`
   await execFileAsync('mount', ['--types', 'overlay', 'overlay', '--options', options, mergedDir])
   const handle = new ProjectMountHandle(['--bind', mergedDir, sandboxProjectDir], { mergedDir, workDir })
   // overlayfs silently falls back to a read-only mount if it can't set up its work directory

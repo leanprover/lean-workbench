@@ -19,7 +19,7 @@ It is written with IT staff/system administrators in mind.
 
 ### Prerequisites
 
-- A Linux machine (or VM)
+- A Linux machine (or VM), kernel version >= 5.11. (Ubuntu >= 24.04 recommended.)
   - 3 GiB of RAM per concurrent user is recommended.
   - A dedicated machine (hosting nothing else) is recommended:
     the Workbench container runs with elevated privileges,
@@ -313,6 +313,7 @@ See [doc/DEVELOPMENT.md](doc/DEVELOPMENT.md).
    sudo chown 61347:61347 -R data/workspaces/*/*
    sudo chown 61347:61347 -R data/package-sets/*/*
    docker compose pull
+   docker compose run --rm --entrypoint python3 lean-workbench /app/workbench/scripts/migrate-overlay-xattrs.py
    docker compose up -d
    ```
 
