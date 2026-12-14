@@ -50,9 +50,7 @@ mkdir -p "${LEAN_WORKBENCH_DATA_DIR}/workspaces" "${LEAN_WORKBENCH_DATA_DIR}/db"
 git config --global advice.detachedHead false
 
 # SANDBOX_USERNS is a bind-mounted user namespace that all sandboxes will join.
-# Accessed in shared/node/bwrap.ts: the file location and the inside-the-sandbox gid/uid (the number in the middle) must match the definition there
-# The 1000 UID/GID must match the uid and gid passed to bubblewrap in shared/node/bwrap.ts.
-# The 61347 UID/GID must match `USER_UID` and `USER_GID` in bwrap.ts.
+# This user namespace's user id and group id mappings (`inside-sandbox:outside-sandbox:count`) must match the mapping expected in shared/node/bwrap.ts.
 SANDBOX_USERNS=/run/workbench-userns
 touch "$SANDBOX_USERNS"
 if ! unshare --user="$SANDBOX_USERNS" --map-users=1000:61347:1 --map-groups=1000:61347:1 true; then

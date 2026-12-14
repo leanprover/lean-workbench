@@ -11,7 +11,7 @@ import { getWorkbenchDir } from './directories.ts'
 /** The file descriptor holding the user namespace that we use for sandboxes. */
 export const SANDBOX_USERNS_FD = 9
 /** User namespace that sandboxes run in.
-Created by start.sh, must match the definition there. */
+Created by `start.sh` and bind-mounted to this filesystem path. */
 export const SANDBOX_USERNS = '/run/workbench-userns'
 
 /** Arguments that we pass to every sandbox before any other arguments.
@@ -34,9 +34,12 @@ export const SETPRIV_BWRAP_ARGS =
     '--proc', '/proc',
     '--dev', '/dev',
     '--perms', '1777', '--tmpfs', '/tmp',
+    // Whereas --unshare-user creates a new user namespace,
+    // --userns reuses an existing user namespace that is passed by file descriptor
     '--userns', String(SANDBOX_USERNS_FD),
-    // This inner UID/GID must match workbench-data/group, workbench-data/passwd, and the group created in start.sh
-    // It's chosen because 1000 it's normal to see this UID/GID in a standard linux setting.
+    // This inner UID/GID must match workbench-data/group, workbench-data/passwd,
+    // and the user namespace user/group id maps created in start.sh
+    // The number `1000` is chosen because it's the usual UID/GID of the first regular user in a Linux system.
     '--uid', '1000',
     '--gid', '1000',
     '--cap-drop', 'ALL',
@@ -65,8 +68,15 @@ export const USER_UID = 61347
 /** The group id of sandboxed processes *outside* of the sandbox's user namespace. Chosen arbitrarily to be unusual and likely unused. */
 export const USER_GID = 61347
 
+/** The file handle for the sandboxing user namespace, created in `start.sh` by calling `unshare`,
+that contains a user/group id mapping UID/GID 1000 inside the sandbox to the container's 61347/61347.
+The file handle is created the first time `bwrapStdio` is invoked and subsequently stays open. */
 let sandboxUsernsFile: undefined | Promise<fs.FileHandle>
-/** Add the sandbox userspace to file descriptor #9, where bubblewrap will look for it. */
+
+/** All Node calls that start a sandboxed process must receive a `stdio` argument provided as the result of a call to `bwrapStdio`.
+
+Bwrap only supports passing an existing user namespace by way of a file descriptor;
+this function attaches the user namespace we use for sandboxing to file descriptor {@link SANDBOX_USERNS_FD}. */
 export async function bwrapStdio(stdio: Exclude<StdioOptions, string> = ['inherit', 'inherit', 'inherit']) {
   sandboxUsernsFile ??= fs.open(SANDBOX_USERNS, 'r')
   const extended = [...stdio]
