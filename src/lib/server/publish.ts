@@ -6,13 +6,16 @@ import path from 'node:path'
 
 import { bwrapProjectDir } from '@leanprover/workbench-shared'
 import {
-  BWRAP_ARGS,
+  bindReadOnly,
   bwrapHomeDir,
   existsAsync,
   getElanDir,
   getPublicationDir,
   getScriptsDir,
   makeTempBuildDir,
+  SETPRIV_BWRAP_ARGS,
+  USER_GID,
+  USER_UID,
 } from '@leanprover/workbench-shared/node'
 
 import { type User } from '@/lib/server/auth'
@@ -105,6 +108,7 @@ export async function startPublish(
   await using stack = new AsyncDisposableStack()
 
   const stagingDir = await makeTempBuildDir(trackingKey)
+  await fs.chown(stagingDir, USER_UID, USER_GID)
 
   // Must be the shared mount: a second overlay on the same upper layer would corrupt the project.
   const mount = stack.use(await getShardCoordinator().acquireProjectMount(owner, project))
@@ -116,11 +120,13 @@ export async function startPublish(
   const emitter = startTrackedCommand(
     trackingKey,
     { kind: 'user', userId: owner.id },
-    'bwrap',
+    process.execPath,
     // prettier-ignore
     [
-      ...BWRAP_ARGS,
-      '--ro-bind', elanDir, elanDir,
+      path.join(/*turbopackIgnore: true*/ getScriptsDir(), 'publish-sandbox.ts'),
+      ...SETPRIV_BWRAP_ARGS,
+      ...bindReadOnly(elanDir),
+      '--dir', '/publish',
       '--ro-bind', getScriptsDir(), SANDBOX_SCRIPTS_DIR,
       // `lake` needs a writable home for its caches.
       '--bind', homeDir, sandboxHomeDir,

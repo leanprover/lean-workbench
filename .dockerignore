@@ -35,6 +35,6 @@
 
 # Scripts, data, etc.
 !scripts
-!templates
+!workbench-data
 !nginx*.conf.template
 !start.sh

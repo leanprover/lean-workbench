@@ -14,7 +14,9 @@ import path from 'node:path'
 import { ALPHANUM_NAME_RE } from '@leanprover/workbench-shared'
 import {
   assertIsDir,
-  BWRAP_ARGS,
+  bindReadOnly,
+  bwrapStdio,
+  chownTree,
   exe,
   existsAsync,
   getElanDir,
@@ -22,6 +24,9 @@ import {
   getTemplatesDir,
   readJson,
   type SCRIPT_STEPS,
+  SETPRIV_BWRAP_ARGS,
+  USER_GID,
+  USER_UID,
 } from '@leanprover/workbench-shared/node'
 import z from 'zod'
 
@@ -45,8 +50,11 @@ export const setup = async () => {
     throw new Error(`Package set ${templateId} already exists`)
   }
 
+  await fs.chmod(workDir, 0o0711)
   await fs.mkdir(repoDir, { recursive: true })
+  await fs.chown(repoDir, USER_UID, USER_GID)
   await fs.mkdir(homeDir, { recursive: true })
+  await fs.chown(homeDir, USER_UID, USER_GID)
 }
 
 export const onExit = async () => {
@@ -75,7 +83,7 @@ export const steps: SCRIPT_STEPS = [
       } catch {
         throw new Error(`Could not read 'lean-toolchain' in the project's root`)
       }
-      const availableToolchains = exe('elan', ['toolchain', 'list'], { captureStdout: true }).split('\n')
+      const availableToolchains = exe('elan', ['toolchain', 'list'], { stdio: 'capture' }).split('\n')
       if (!availableToolchains.includes(toolchain)) throw new Error(`Toolchain used by this project is not installed`)
     },
   },
@@ -118,6 +126,7 @@ export const steps: SCRIPT_STEPS = [
           const pkgDest = path.join(packageSetDir, pkgName, '.lake', 'packages')
           await fs.mkdir(pkgDest, { recursive: true })
           await fs.rename(path.join(repoDir, '.lake', 'packages', pkgName), path.join(pkgDest, pkgName))
+          await chownTree(path.join(packageSetDir, pkgName))
         }
         await fs.writeFile(path.join(packageSetDir, 'packages.txt'), packages.join('\n'))
       } else {
@@ -170,22 +179,23 @@ export const report = async () => {
     const packageSetPlaced = path.join(getPackageSetsDir(), templateId)
     console.log(`  Package set:  ${packageSetPlaced}`)
     console.log(`  Packages:     ${numPackages}`)
-    const numOleans = exe('find', [packageSetPlaced, '-name', '*.olean'], { captureStdout: true })
+    const numOleans = exe('find', [packageSetPlaced, '-name', '*.olean'], { stdio: 'capture' })
       .split('\n')
       .filter(s => s.trim()).length
     console.log(`  .olean files: ${numOleans}`)
-    const totalSize = exe('du', ['-sh', packageSetPlaced], { captureStdout: true }).match(/[^\s]+/)?.[0]
+    const totalSize = exe('du', ['-sh', packageSetPlaced], { stdio: 'capture' }).match(/[^\s]+/)?.[0]
     console.log(`  Total size:   ${totalSize}`)
   }
 }
 
 const elanDir = getElanDir()
+const stdio = await bwrapStdio()
 function bwrap(...cmd: string[]) {
   exe(
-    'bwrap',
+    'setpriv',
     // prettier-ignore
-    [ ...BWRAP_ARGS,
-      '--ro-bind', elanDir, elanDir,
+    [ ...SETPRIV_BWRAP_ARGS,
+      ...bindReadOnly(elanDir),
       '--bind', repoDir, '/repo',
       // Lake needs a home dir for .cache
       '--bind', homeDir, '/home/build',
@@ -199,5 +209,6 @@ function bwrap(...cmd: string[]) {
       '--chdir', '/repo',
       '--', ...cmd
     ],
+    { stdio },
   )
 }

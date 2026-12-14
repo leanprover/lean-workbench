@@ -5,7 +5,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { zProjectId, zTemplateId, zValidateProjectName } from '@leanprover/workbench-shared'
-import { existsAsync, getPackageSetsDir, getProjectDir, getTemplatesDir } from '@leanprover/workbench-shared/node'
+import {
+  chownTree,
+  existsAsync,
+  getPackageSetsDir,
+  getProjectDir,
+  getTemplatesDir,
+} from '@leanprover/workbench-shared/node'
 import { forbidden } from 'next/navigation'
 import z from 'zod'
 
@@ -65,6 +71,7 @@ export const createProject = submitAction(
     // Copy template directory except for metadata.json
     await fs.cp(templateDir, workspace, { recursive: true, verbatimSymlinks: true })
     await fs.rm(path.join(workspace, 'metadata.json'), { force: true })
+    await chownTree(workspace)
 
     // Store project in DB
     const project = await db.project.create({

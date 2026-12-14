@@ -1,17 +1,38 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, type IOType, type StdioOptions } from 'node:child_process'
 import fs from 'node:fs/promises'
 
 import type z from 'zod'
 
-/**
- * For scripting, a simplified "run command, optionally capture output"
- */
-export function exe(file: string, args: readonly string[], options?: { cwd?: string; captureStdout?: boolean }) {
+interface ScriptExeOptions {
+  cwd?: string
+  /** Child stdio configuration.
+  If omitted, this will default to 'inherit', forwarding standard out/err to the calling script's output.
+
+  To recover something close to the usual Node default for `execFileSync`, use `stdio: 'capture'`,
+  which will turn into `['pipe', 'pipe', 'inherit']`.
+  (The exact behavior of node's `execFileSync` when no `stdio` is specified is to pipe everything and print out `stderr` after the process completes.) */
+  stdio?: StdioOptions | 'capture'
+}
+
+/** For scripting, a simplified "run command, capture output" mechanism. */
+export function exe(
+  file: string,
+  args: readonly string[],
+  options: ScriptExeOptions & { stdio: 'pipe' | 'capture' | [IOType, 'pipe', IOType] },
+): string
+/** For scripting, a simplified "run command" mechanism (pass `stdio: 'capture'` to capture output and return a string). */
+export function exe(file: string, args: readonly string[], options?: ScriptExeOptions): void
+export function exe(file: string, args: readonly string[], options?: ScriptExeOptions): void | string {
   const cwd = options?.cwd ?? process.cwd()
   if (process.env['VERBOSE']) {
     console.log(`% ${file} ${args.map(arg => JSON.stringify(arg)).join(' ')}`)
   }
-  return execFileSync(file, args, { stdio: options?.captureStdout ? undefined : 'inherit', encoding: 'utf-8', cwd })
+  return execFileSync(file, args, {
+    stdio: options?.stdio === 'capture' ? ['pipe', 'pipe', 'inherit'] : (options?.stdio ?? 'inherit'),
+    encoding: 'utf-8',
+    cwd,
+    maxBuffer: 100_000_000,
+  })
 }
 
 /**
