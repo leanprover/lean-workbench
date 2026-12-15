@@ -123,7 +123,7 @@ export async function startPublish(
     process.execPath,
     // prettier-ignore
     [
-      path.join(/*turbopackIgnore: true*/ getScriptsDir(), 'publish-sandbox.ts'),
+      path.join(getScriptsDir(), 'publish-sandbox.ts'),
       ...SETPRIV_BWRAP_ARGS,
       ...bindReadOnly(elanDir),
       '--dir', '/publish',
