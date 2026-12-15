@@ -187,8 +187,10 @@ export async function startTemplateCreation(props: TemplateCreation) {
   }
 
   await fs.writeFile(path.join(workDir, 'build', 'metadata.json'), JSON.stringify(metadata))
-  // Both parts of this path are opaque to Turbopack, which would otherwise trace the whole
-  // project into the build output. Our deployment ships the repo anyway; see AGENTS.md.
+  // Turbopack attempts to trace which files are actually needed for the project;
+  // this line generates a warning because both parts of the `path.join` are variables Turbopack can't resolve.
+  // If we set `output: 'standalone'` in next.config.json, this warning would be signalling that `scripts/` wouldn't be present in production.
+  // In our current configuration, it's safe to ignore.
   const scriptPath = path.join(/*turbopackIgnore: true*/ getScriptsDir(), script)
   return startTrackedCommand('create-template', { kind: 'admin' }, scriptPath, args)
 }
