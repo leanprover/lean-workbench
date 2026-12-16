@@ -4,6 +4,7 @@ import path from 'node:path'
 import {
   BWRAP_METADATA_PATH,
   bwrapProjectDir,
+  errorStr,
   type WorkspaceMetadata,
   zWorkspaceMetadata,
 } from '@leanprover/workbench-shared'
@@ -23,7 +24,7 @@ async function readWorkspaceMdata(log: vs.LogOutputChannel): Promise<WorkspaceMe
     const raw = await fs.readFile(BWRAP_METADATA_PATH, 'utf8')
     mdata = zWorkspaceMetadata.parse(JSON.parse(raw))
   } catch (err) {
-    log.error(`Failed to parse workspace metadata: ${String(err)}`)
+    log.error(`Failed to parse workspace metadata: ${errorStr(err)}`)
     void vs.window.showErrorMessage('Could not parse Lean Workbench metadata - shutting down.')
     return undefined
   }

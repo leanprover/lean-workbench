@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 
-import { zProjectName, zUserName } from '@leanprover/workbench-shared'
+import { errorStr, zProjectName, zUserName } from '@leanprover/workbench-shared'
 import { getProjectDir, iteratorToStream } from '@leanprover/workbench-shared/node'
 import { notFound } from 'next/navigation'
 import z from 'zod'
@@ -30,7 +30,7 @@ async function* generateProjectTgz(owner: { id: string }, projectId: string): As
 
 export async function GET(_req: Request, { params }: { params: Promise<unknown> }) {
   const parsed = zParams.safeParse(await params)
-  if (!parsed.success) return new Response(parsed.error.issues[0]!.message, { status: 400 })
+  if (!parsed.success) return new Response(errorStr(parsed.error), { status: 400 })
   const { userName, projectName } = parsed.data
 
   const session = await requireAuth()

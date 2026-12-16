@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { errorStr } from '@leanprover/workbench-shared'
 import { getDbDir } from '@leanprover/workbench-shared/node'
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
 import { execSync } from 'child_process'
@@ -30,7 +31,7 @@ export function initDb() {
       stdio: 'inherit',
     })
   } catch (e: unknown) {
-    throw new Error(`Database migration failed: ${String(e)}`)
+    throw new Error(`Database migration failed: ${errorStr(e)}`)
   }
 
   const adapter = new PrismaBetterSqlite3({ url: dbUrl })

@@ -8,6 +8,7 @@ import {
   BWRAP_COLLAB_SOCK_DIR,
   bwrapProjectDir,
   COLLAB_SOCKET_FILENAME,
+  errorStr,
 } from '@leanprover/workbench-shared'
 import {
   bindReadOnly,
@@ -93,7 +94,7 @@ export class CollabServerHandle implements AsyncDisposable {
         { stdio: await bwrapStdio() },
       )
       proc.on('error', err => {
-        console.error(`error in ${this.description}: ${String(err)}`)
+        console.error(`error in ${this.description}: ${errorStr(err)}`)
       })
       this.proc = proc
 

@@ -1,4 +1,4 @@
-import { zProjectName, zUserName } from '@leanprover/workbench-shared'
+import { errorStr, zProjectName, zUserName } from '@leanprover/workbench-shared'
 import z from 'zod'
 
 import { getUserSession } from '@/lib/server/auth'
@@ -20,7 +20,7 @@ type Params = z.infer<typeof zParams>
  * Access control is currently the same as for editing the project. */
 export async function GET(req: Request, { params }: { params: Promise<Params> }) {
   const parsed = zParams.safeParse(await params)
-  if (!parsed.success) return new Response(parsed.error.issues[0]!.message, { status: 400 })
+  if (!parsed.success) return new Response(errorStr(parsed.error), { status: 400 })
 
   const headers = { 'Cache-Control': 'no-store' }
   const session = await getUserSession()

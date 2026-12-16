@@ -46,6 +46,7 @@
   and is expected to be able to act on (e.g. "A project with that name already exists").
 - Everything else (bugs, unreachable services, misconfigured hosts) should throw to an error boundary.
 - Errors thrown within the app should not be converted to ActionResponse errors, and vice versa.
+- Use `errorStr` and `unknownAsError` to turn a thrown value to `string` or `Error`, respectively.
 
 Some details/consequences:
 

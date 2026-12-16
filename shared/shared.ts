@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z, ZodError } from 'zod'
 
 /*
  * # Data validation
@@ -287,4 +287,33 @@ export function formatRecentDate(date: Date, now: number): string {
     }
   }
   return 'just now'
+}
+
+/** Provide an informative string version of a thrown value, likely an error.
+
+Zod errors detail the first Zod issue and an indication of whether there were other issues.
+Regular errors return error.message.
+Other types are cast to String. */
+export function errorStr(e: unknown): string {
+  if (e instanceof ZodError && e.issues.length > 0) {
+    const n = e.issues.length
+    const first = e.issues[0]!
+    const pathMessage =
+      first.path.length === 0
+        ? ''
+        : first.path.length > 1
+          ? ` at path '${z.core.toDotPath(first.path)}'`
+          : typeof first.path[0] === 'number'
+            ? ` at index ${first.path[0]}`
+            : ` at key '${String(first.path[0])}'`
+    return first.message + pathMessage + (n === 1 ? '' : ` (+ ${n - 1} more error${n === 2 ? '' : 's'})`)
+  }
+  if (e instanceof Error) return e.message
+  return String(e)
+}
+
+/** Ensure that an unknown has the form of an Error by wrapping it if appropriate. */
+export function unknownAsError(e: unknown): Error {
+  if (e instanceof Error) return e
+  return new Error(String(e))
 }

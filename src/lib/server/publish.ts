@@ -4,7 +4,7 @@ import crypto from 'node:crypto'
 import fs, { lstat } from 'node:fs/promises'
 import path from 'node:path'
 
-import { bwrapProjectDir } from '@leanprover/workbench-shared'
+import { bwrapProjectDir, errorStr } from '@leanprover/workbench-shared'
 import {
   bindReadOnly,
   bwrapHomeDir,
@@ -156,7 +156,7 @@ export async function startPublish(
           await mount[Symbol.asyncDispose]()
         }
       } catch (e: unknown) {
-        console.error(`[publish] ${project.id}/${kind} did not complete: ${String(e)}`)
+        console.error(`[publish] ${project.id}/${kind} did not complete: ${errorStr(e)}`)
       }
     })()
   })

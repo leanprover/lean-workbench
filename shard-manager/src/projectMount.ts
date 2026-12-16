@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { type BaseProject, bwrapProjectDir } from '@leanprover/workbench-shared'
+import { type BaseProject, bwrapProjectDir, errorStr } from '@leanprover/workbench-shared'
 import {
   execFileAsync,
   getPackageSetsDir,
@@ -34,7 +34,7 @@ export class ProjectMountHandle implements AsyncDisposable {
       await Promise.allSettled(tasks) // make sure all tasks complete
       await Promise.all(tasks) // but throw if any throw
     } catch (e) {
-      console.error(`[ProjectMountHandle] failed to tear down overlay '${mergedDir}': ${String(e)}`)
+      console.error(`[ProjectMountHandle] failed to tear down overlay '${mergedDir}'`, e)
     }
   }
 }
@@ -74,7 +74,7 @@ export async function buildProjectMount(
       await fs.access(projectDir)
     }
   } catch (err) {
-    throw new Error(`Could not open project directory '${projectDir}': ${String(err)}`)
+    throw new Error(`Could not open project directory '${projectDir}': ${errorStr(err)}`)
   }
 
   const lowerDirs: string[] = []
@@ -112,7 +112,7 @@ export async function buildProjectMount(
     await fs.access(mergedDir, fs.constants.W_OK)
   } catch (err) {
     await handle[Symbol.asyncDispose]()
-    throw new Error(`Overlayfs at '${mergedDir}' is not writable. Inspect the Linux kernel log.\n${String(err)}`)
+    throw new Error(`Overlayfs at '${mergedDir}' is not writable. Inspect the Linux kernel log.\n${errorStr(err)}`)
   }
   return handle
 }

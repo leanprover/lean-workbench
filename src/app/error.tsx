@@ -1,5 +1,6 @@
 'use client'
 
+import { errorStr } from '@leanprover/workbench-shared'
 import { useEffect } from 'react'
 import { useSWRConfig } from 'swr'
 
@@ -34,7 +35,7 @@ export default function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
               {error.digest} if the problem persists.
             </p>
           )}
-          {!error.digest && <p>An unexpected error occurred: {error.message}</p>}
+          {!error.digest && <p>An unexpected error occurred: {errorStr(error)}</p>}
         </ErrorBox>
         <button
           onClick={async () => {

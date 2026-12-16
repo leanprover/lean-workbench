@@ -4,6 +4,7 @@
 Script for staged execution of typescript files
 */
 
+import { errorStr } from '@leanprover/workbench-shared'
 import { getElanDir } from '@leanprover/workbench-shared/node'
 
 // Allow scripts to invoke elan and lean toolchains normally
@@ -22,7 +23,7 @@ try {
   await report?.()
 } catch (err) {
   process.exitCode = 1
-  console.error(`\nERROR:\n${err instanceof Error ? err.message : String(err)}`)
+  console.error(`\nERROR:\n${errorStr(err)}`)
 } finally {
   await onExit?.()
 }

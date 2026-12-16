@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, test, vi } from 'vitest'
+import z from 'zod'
 
-import { describeValue, findSuitableLabelName, leanVersionCompare, toolchainHasModules } from './shared.ts'
+import { describeValue, errorStr, findSuitableLabelName, leanVersionCompare, toolchainHasModules } from './shared.ts'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -133,5 +134,28 @@ describe('findSuitableLabelName', () => {
 
   it('should throw if forced', async () => {
     await expect(findSuitableLabelName('user', async c => !c.startsWith('user'))).rejects.toThrow()
+  })
+})
+
+describe('errorStr', () => {
+  it('deals with non-error types', () => {
+    expect(errorStr({})).toBe('[object Object]')
+    expect(errorStr('hello')).toBe('hello')
+  })
+  it('deals with error types', () => {
+    expect(errorStr(new Error('hello'))).toBe('hello')
+    expect(errorStr(new TypeError('types'))).toBe('types')
+  })
+  it('deals with Zod errors', () => {
+    expect(errorStr(z.literal(4).safeParse('A').error)).toStrictEqual('Invalid input: expected 4')
+    expect(errorStr(z.object({ a: z.string() }).safeParse({}).error)).toStrictEqual(
+      `Invalid input: expected string, received undefined at key 'a'`,
+    )
+    expect(errorStr(z.object({ a: z.array(z.number()) }).safeParse({ a: ['b'] }).error)).toStrictEqual(
+      `Invalid input: expected number, received string at path 'a[0]'`,
+    )
+    expect(errorStr(z.array(z.number()).safeParse([1, 'b']).error)).toStrictEqual(
+      `Invalid input: expected number, received string at index 1`,
+    )
   })
 })

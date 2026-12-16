@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { errorStr } from '@leanprover/workbench-shared'
 import { getDataDir, isDevMode } from '@leanprover/workbench-shared/node'
 import chokidar, { type FSWatcher } from 'chokidar'
 import fs from 'fs'
@@ -112,7 +113,7 @@ function loadConfig() {
     g.__config = config
     if (migrated) writeConfig()
   } catch (e: unknown) {
-    throw new Error(`Failed to parse config.json: ${String(e)}`, { cause: e })
+    throw new Error(`Failed to parse config.json: ${errorStr(e)}`, { cause: e })
   }
 }
 
@@ -146,7 +147,7 @@ function ensureConfigWatcher() {
         loadConfig()
         console.log('Reloaded config')
       } catch (e: unknown) {
-        console.error(`Failed to reload config: ${String(e)}`)
+        console.error(`Failed to reload config: ${errorStr(e)}`)
       }
     })
   // FIXME: reinit auth; general reactivity (nanostores?).

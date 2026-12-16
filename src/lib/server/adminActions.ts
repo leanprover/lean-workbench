@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 
 import {
+  errorStr,
   EXPECTED_TOOLCHAIN_ID_RE,
   LEAN_BETA_VERSION_RE,
   LEAN_NIGHTLY_VERSION_RE,
@@ -281,7 +282,7 @@ export const editTemplateMetadata = submitAction(
       await saveTemplateMetadata(id, config)
       return { ok: config }
     } catch (e) {
-      return { error: e instanceof Error ? e.message : String(e) }
+      return { error: errorStr(e) }
     }
   },
 )
@@ -297,7 +298,7 @@ export const doTemplateCreation = submitAction(zTemplateCreation, async (props):
     const emitter = await startTemplateCreation(props)
     return { ok: !!emitter }
   } catch (e) {
-    return { error: e instanceof Error ? e.message : String(e) }
+    return { error: errorStr(e) }
   }
 })
 
@@ -313,7 +314,7 @@ export const uninstallToolchainVersion = submitAction(
       const [_all, _info, info] = output[output.length - 1]!.match(/^(info: )?(.*)$/)!
       return { ok: info }
     } catch (e) {
-      return { error: e instanceof Error ? e.message : String(e) }
+      return { error: errorStr(e) }
     }
   },
 )

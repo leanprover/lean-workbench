@@ -11,6 +11,7 @@ import {
   BWRAP_COLLAB_SOCK_DIR,
   BWRAP_METADATA_PATH,
   bwrapProjectDir,
+  errorStr,
   type WorkspaceMetadata,
 } from '@leanprover/workbench-shared'
 import {
@@ -213,7 +214,7 @@ export class VscodeServerHandle implements AsyncDisposable {
         { stdio: await bwrapStdio(['inherit', 'inherit', 'inherit', 'pipe']) },
       )
       proc.on('error', err => {
-        console.error(`error in ${this.description}: ${String(err)}`)
+        console.error(`error in ${this.description}: ${errorStr(err)}`)
       })
       this.proc = proc
 
@@ -231,10 +232,10 @@ export class VscodeServerHandle implements AsyncDisposable {
             reject(new Error(`${this.description} exited before binding port`))
           })
           proc.once('error', err => {
-            reject(new Error(`${this.description} failed to start: ${String(err)}`))
+            reject(new Error(`${this.description} failed to start: ${errorStr(err)}`))
           })
           workspaceMdataPipe.once('error', err => {
-            reject(new Error(`${this.description} failed to write workspace metadata: ${String(err)}`))
+            reject(new Error(`${this.description} failed to write workspace metadata: ${errorStr(err)}`))
           })
         }),
 

@@ -26,6 +26,3 @@ export type TrackedCommandScope = z.infer<typeof zTrackedCommandScope>
 
 export const trackedCommandStreamUrl = (scope: TrackedCommandScope, trackingKey: string) =>
   scope === 'admin' ? `/api/admin/tracked-command/${trackingKey}` : `/api/tracked-command/${trackingKey}`
-
-/** Ensure that an unknown has the form of an Error by wrapping it if appropriate */
-export const unknownAsError = (e: unknown) => (e instanceof Error ? e : new Error(String(e)))

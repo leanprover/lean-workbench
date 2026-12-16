@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { parseWithZod } from '@conform-to/zod/v4'
+import { errorStr } from '@leanprover/workbench-shared'
 import { notFound } from 'next/navigation'
 import type z from 'zod'
 
@@ -20,7 +21,7 @@ export function serverAction<S extends z.ZodType, T = void>(
 ): (raw: z.input<S>) => Promise<ActionResponse<T>> {
   return async raw => {
     const parsed = schema.safeParse(raw)
-    if (!parsed.success) return { error: parsed.error.issues[0]!.message }
+    if (!parsed.success) return { error: errorStr(parsed.error) }
     return handler(parsed.data)
   }
 }
