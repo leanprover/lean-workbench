@@ -87,12 +87,18 @@ export async function bwrapStdio(stdio: Exclude<StdioOptions, string> = ['inheri
 }
 
 /** Recursively give a directory and subdirectories to the unprivileged workbench user.
-Must not be run on a tree that untrusted processes can be writing to. */
+Precondition: no untrusted process is concurrently writing to this tree. */
 export async function chownTree(root: string) {
-  if ((await fs.lstat(root)).isSymbolicLink()) return
   await fs.lchown(root, USER_UID, USER_GID)
-  for (const file of await fs.readdir(root, { recursive: true, withFileTypes: true })) {
-    if (file.isSymbolicLink()) continue
-    await fs.lchown(path.join(file.parentPath, file.name), USER_UID, USER_GID)
+  if ((await fs.lstat(root)).isSymbolicLink()) return
+
+  // Walk by hand, `fs.readdir` with recursive: true follows symlinks, which we do not want
+  const worklist = [root]
+  while (worklist.length > 0) {
+    for (const file of await fs.readdir(worklist.pop()!, { withFileTypes: true })) {
+      const filePath = path.join(file.parentPath, file.name)
+      await fs.lchown(filePath, USER_UID, USER_GID)
+      if (file.isDirectory()) worklist.push(filePath)
+    }
   }
 }
