@@ -50,9 +50,9 @@ export const createProject = submitAction(
     // Validate template exists
     const { packageSet } = await readTemplateMetadata(template)
     if (packageSet) {
-      const packagesFile = path.join(getPackageSetsDir(), packageSet, 'packages.txt')
+      const packagesFile = path.join(getPackageSetsDir(), packageSet, 'data', '.lake', 'packages')
       if (!(await existsAsync(packagesFile))) {
-        throw new Error(`Package set "${packageSet}" not found. Run seed-volume.sh first.`)
+        throw new Error(`Package set "${packageSet}" not found, or does not have the expected structure.`)
       }
     }
 

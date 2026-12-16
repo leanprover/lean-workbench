@@ -54,6 +54,7 @@ export const execFileAsync = promisify(execFile)
 export * from './bwrap.ts'
 export * from './directories.ts'
 export * from './scripts.ts'
+export * from './lake-manifest.ts'
 
 /**
  * Turns an iterator into a ReadableStream.

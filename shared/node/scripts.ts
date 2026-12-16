@@ -56,18 +56,21 @@ export async function readJson<T>(
 export type SCRIPT_STEPS = { title?: string; go: () => void | Promise<void> }[]
 
 /**
- * Throws an error if the path exists but isn't a directory
+ * Throws an error if the path doesn't exist, or exists but is not a normal file
  */
-export async function assertIsDir(path: string) {
-  let stat
-  try {
-    stat = await fs.lstat(path)
-  } catch {
-    // lstat failed, does not exist
-    return
+export async function assertRealFile(path: string, msg?: string) {
+  const stat = await fs.lstat(path).catch(() => undefined)
+  if (!stat?.isFile()) {
+    throw new Error(msg ?? `'${path}' is not a directory`)
   }
+}
 
-  if (!stat.isDirectory()) {
-    throw new Error(`'${path}' is not a directory`)
+/**
+ * Throws an error if the path doesn't exist, or exists but is not a normal directory
+ */
+export async function assertRealDir(path: string, msg?: string) {
+  const stat = await fs.lstat(path).catch(() => undefined)
+  if (!stat?.isDirectory()) {
+    throw new Error(msg ?? `'${path}' is not a directory`)
   }
 }
