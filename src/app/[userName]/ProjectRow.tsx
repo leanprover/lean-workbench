@@ -115,7 +115,13 @@ export function ProjectRow({
               {(cfg.isPublicProjectSharingEnabled || isPublic) && (
                 <MenuItem
                   onAction={() => {
-                    startTransition(() => visibilityAction({ projectId, isPublic: !isPublic }))
+                    if (
+                      isPublic &&
+                      !confirm(
+                        `Revoke public access to "${projectId}"? (Users who are currently accessing the project may retain access until they disconnect.)`,
+                      )
+                    )
+                      startTransition(() => visibilityAction({ projectId, isPublic: !isPublic }))
                   }}
                   isDisabled={actionPending}
                 >
