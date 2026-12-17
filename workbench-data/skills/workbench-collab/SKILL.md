@@ -12,6 +12,7 @@ If that file is not present, then ignore this skill.
 You have a tool that can be invoked on the command line, `agent-collab.mjs`, to assist in interacting with the collab server. It is located at `scripts/agent-collab.mjs` relative to this file.
 
 The rules:
+
  - **Edits to text files should, by default, be made through the agent-collab tool,** and not your own file tools or shell redirections.
  - **Disk edits may only be made to files that are untracked by collab-server,** and only immediately after checking that their status is not `tracked`.
  - **Use `presence` to show that you are online.**
@@ -27,7 +28,7 @@ The file on disk is just the last version someone saved.
    A collaborative edit reaches the disk only when someone saves it in the editor.
  - **Edits written to disk are not shared and will cause conflicts.**
    At best, the user will see a whole-file reload, with no author and no cursor.
-   At worst, the user will get a confusing error about a conflict the next time they try to save, or your change will be silently undone.
+   At worst, your change will be silently undone the next time the file is saved.
 
 The agent-collab tool will ensure that edits go directly to disk when they fall outside the collab-server's purview, and go to the collab-server when they are tracked.
 
@@ -49,8 +50,8 @@ $AC presence start|stop|status|clear|collapse # appear online in the background 
 
 Exit codes: `0` ok, `1` error (leaving everything unchanged unless the message says otherwise), `2` usage error or malformed input (nothing was changed).
 
-Each command reports its route on stderr, for example `agent-collab: Main.lean: via collab, unsaved until someone saves it in an editor…` or `agent-collab: Foo.lean: via disk`.
-Watch for "via collab": it means the disk now lags behind.
+Each command reports its route on stderr, for example `agent-collab: Main.lean: via collab, not saved to disk yet` or `agent-collab: Foo.lean: via disk`.
+Watch for "via collab": it means the disk now lags behind until the file is saved (see [Saving](#saving)).
 
 The tool only handles UTF-8 text files; binary files are refused.
 
@@ -59,17 +60,16 @@ The `edit` and `write` commands accept a `--dry-run` option that will never chan
 
 ### File status
 
-| `$AC status <file>` | Meaning | `read` / `edit` / `write` go via |
-| --- | --- | --- |
-| `tracked` | The file's source of truth is the collab-server: it is or was open in an editor | **The collab-server**, live, as you |
-| `not-tracked` | Never opened in an editor | The disk |
-| `not-synced` | Outside Workbench's sync patterns | The disk |
+| `$AC status <file>` | Meaning                                                                         | `read` / `edit` / `write` go via    |
+| ------------------- | ------------------------------------------------------------------------------- | ----------------------------------- |
+| `tracked`           | The file's source of truth is the collab-server: it is or was open in an editor | **The collab-server**, live, as you |
+| `not-tracked`       | Never opened in an editor                                                       | The disk                            |
+| `not-synced`        | Outside Workbench's sync patterns                                               | The disk                            |
 
 By making edits through agent-collab.mjs, you don't need to make the call as to where the edits go.
 This matters because a file can become `tracked` at any moment when a user or IDE integration opens it. Disk edits to files that are not `tracked` are inherently subject to a race condition with a user who is also opening the same file.
 
-A `tracked` file may stay `tracked` even after a tab is closed.
-If a user expresses confusion that a `tracked` file is not appearing as edited on the disk or a desire for edits to appear on disk (for instance, because they are working on a downstream Lean file and want to use a new definition you've added), it is acceptable to use the `$AC sync <file>` option to ensure that the disk copy matches the tracked version.
+A `tracked` file may stay `tracked` even after a tab is closed, so its disk copy can lag behind until someone saves it (see [Saving](#saving)).
 
 ### Interacting with other tools
 
@@ -80,20 +80,26 @@ Compilers, `lake build`, tests and `grep` read the **disk**, which has no awaren
 If a file `Foo.lean` imports `Bar.lean`, the user will not see changes to `Bar.lean` in `Foo.lean`'s infoview until `Bar.lean` is saved to disk.
 (Once `Bar.lean` is saved, the user will be prompted to "Restart File" in `Foo.lean` to pick up changes.)
 
-To check a change before it is saved, compile a scratch copy: `$AC read F > /tmp/x/f` (keeping the module path layout if imports matter).
+To check a change without saving it, compile a scratch copy: `$AC read F > /tmp/x/f` (keeping the module path layout if imports matter).
 
-Before trusting a build, confirm that the disk has caught up: `diff <($AC read F) F` should print nothing for each file you edited.
+### Saving
 
-If a user may have a file open, don't "help" by syncing to disk; instead, ask the user to save or save all.
-Files that change on disk underneath a modified editor buffer are reported by VS Code as a save conflict.
+The source of truth stored in a collab-server's state must be written back to disk in order to interact with other tools.
+This is achieved with the command `$AC sync F`, which saves a file in the same way saving it in the editor does.
+(The `sync` command does nothing if the disk is already up to date, or if the file is not stored in the collab-server.)
+Like a save in the editor, it writes the whole file, including other people's unsaved changes to it, over whatever is on disk.
 
-The `sync` operation exists as a backup that lets you write a file back to disk.
-The tool will make a best effort to refuse sync operations when the disk has changed since the collaboration server's version was last in step with it; this prevents overwriting something like a `git checkout`.
-The `--force` option overrides this; only use the `--force` option when the user explicitly asks for it.
+Save freely, as any collaborator would, rather than asking the user to save:
+
+- Before running anything that reads the disk (`lake build`, tests, `grep`), sync the tracked files you have edited.
+- When you finish a change, sync the files you edited, so that the disk matches what the user sees.
+
+`sync` refuses a tracked file that no longer exists on disk, since it may have been renamed; use `write` to recreate it.
 
 ### Staying online
 
-Without a presence, `edit` connects as `WB_COLLAB_NAME` only for the second or two an edit takes, so you never show up under "Online users" in the Workbench panel. To be visible as a collaborator for the whole session:
+Without a presence, `edit` connects as `WB_COLLAB_NAME` only for the second or two an edit takes, so you never show up under "Online users" in the Workbench panel.
+To be visible as a collaborator for the whole session:
 
  - Run `$AC presence start` before your first edit.
    This starts a background process that keeps `WB_COLLAB_NAME` online; if one is already running, it only resets the idle timer.
@@ -130,7 +136,8 @@ AC_END
 Nothing is escaped or interpreted: backslashes, quotes, `$`, and backticks arrive exactly as written.
 
 The rules:
- - **Markers** are whole lines: `<<<<<<< SEARCH`, `=======`, `>>>>>>> REPLACE`. 
+
+ - **Markers** are whole lines: `<<<<<<< SEARCH`, `=======`, `>>>>>>> REPLACE`.
    Only blank lines may appear between blocks.
  - **Search text** must occur **exactly once** in the current text when its block's turn comes.
    Blocks apply in order, like a sequence of find-and-replace calls.
@@ -145,13 +152,12 @@ The rules:
    Generate the JSON with a serializer (Python, Node, jq), never by hand: an unescaped `\t` or `\n`, as in TeX, silently becomes a tab or newline.
 
 ## Caveats
+
  - **Avoid renaming or deleting `tracked` files**.
    The file is still tracked under its old path.
-   The `agent-collab.mjs` attempts to deal with this: `edit` errors and `write` recreates the file with the new text both on the collab-server and on disk.
+   The `agent-collab.mjs` attempts to deal with this: `edit` and `sync` error and `write` recreates the file with the new text both on the collab-server and on disk.
  - **Check that a file is not `tracked` before creating it**.
    Recreating a previously tracked file with other tools brings the old collab content back when it's opened, replacing the new content on disk.
- - **Empty files:** a `tracked` file with no content reports `not-tracked`, so changes to it go to disk.
-   This is harmless unless the user is actively editing it.
 
 ## The user perspective
 
