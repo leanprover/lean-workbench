@@ -28,10 +28,11 @@ interface ShareControlsProps {
   collaborators: Collaborator[]
 }
 
-const ROLE_DESCRIPTIONS: Record<ProjectRole, string> = {
-  view: 'view: open the project read-only',
-  edit: 'edit: also change its files',
-  admin: 'admin: also change its sharing and publishing',
+/** How each {@link ProjectRole} is named in the interface. */
+export const ROLE_LABELS: Record<ProjectRole, string> = {
+  view: 'read',
+  edit: 'edit',
+  admin: 'admin',
 }
 
 const revokeWarning = '(Users who are currently accessing the project may retain access until they disconnect.)'
@@ -39,7 +40,7 @@ const revokeWarning = '(Users who are currently accessing the project may retain
 function RoleOptions() {
   return Object.values(ProjectRole).map(role => (
     <option key={role} value={role}>
-      {ROLE_DESCRIPTIONS[role]}
+      {ROLE_LABELS[role]}
     </option>
   ))
 }
@@ -83,8 +84,8 @@ export function ShareControls({ userName, projectName, isPublic, sharingEnabled,
       <section>
         <h2>Specific users</h2>
         {collaborators.length === 0 && <p className='empty'>Not shared with anyone.</p>}
-        {collaborators.length > 0 && (
-          <ul className='action-list'>
+        {(collaborators.length > 0 || sharingEnabled) && (
+          <ul className='action-list collaborators'>
             {collaborators.map(user => (
               <li key={user.id}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -93,6 +94,7 @@ export function ShareControls({ userName, projectName, isPublic, sharingEnabled,
                   {user.displayName && <code>{user.name}</code>}
                 </div>
                 <select
+                  className='role-select'
                   value={user.role}
                   disabled={rowPending}
                   onChange={e => {
@@ -116,23 +118,33 @@ export function ShareControls({ userName, projectName, isPublic, sharingEnabled,
                 </div>
               </li>
             ))}
+            {sharingEnabled && (
+              <li>
+                <form action={shareAction} style={{ display: 'contents' }}>
+                  <input type='hidden' name='userName' value={userName} />
+                  <input type='hidden' name='projectName' value={projectName} />
+                  <input
+                    name='targetUserName'
+                    type='text'
+                    placeholder='Username'
+                    required
+                    disabled={sharePending}
+                    style={{ width: '100%' }}
+                  />
+                  <select className='role-select' name='role' defaultValue={ProjectRole.view} disabled={sharePending}>
+                    <RoleOptions />
+                  </select>
+                  <div className='actions'>
+                    <button type='submit' disabled={sharePending}>
+                      Share
+                    </button>
+                  </div>
+                </form>
+              </li>
+            )}
           </ul>
         )}
         {(roleError ?? unshareError) && <ErrorBox>{roleError ?? unshareError}</ErrorBox>}
-
-        {sharingEnabled && (
-          <form action={shareAction} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input type='hidden' name='userName' value={userName} />
-            <input type='hidden' name='projectName' value={projectName} />
-            <input name='targetUserName' type='text' placeholder='Username' required disabled={sharePending} />
-            <select name='role' defaultValue={ProjectRole.view} disabled={sharePending}>
-              <RoleOptions />
-            </select>
-            <button type='submit' disabled={sharePending}>
-              Share
-            </button>
-          </form>
-        )}
         {shareError && <ErrorBox>{shareError}</ErrorBox>}
       </section>
     </>

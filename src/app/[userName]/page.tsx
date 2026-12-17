@@ -12,6 +12,7 @@ import { getDb } from '@/lib/server/db'
 import { listTemplates } from '@/lib/server/projectTemplate'
 import { hasPublishManifest } from '@/lib/server/views'
 
+import { ROLE_LABELS } from './[projectName]/share/ShareControls'
 import { NewProjectForm } from './NewProjectForm'
 import { ProjectRow } from './ProjectRow'
 import { PublicProfile } from './PublicProfile'
@@ -129,7 +130,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
                   <div>
                     <div>
                       <ProjectLink ownerUsername={project.user.name} projectName={project.name} />
-                      <span style={{ color: '#90a4ae', marginLeft: '0.5rem' }}>{role}</span>
+                      <span style={{ color: '#90a4ae', marginLeft: '0.5rem' }}>{ROLE_LABELS[role]}</span>
                     </div>
                     <ShowProjectDates
                       createdAt={project.createdAt}

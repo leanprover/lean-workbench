@@ -347,7 +347,7 @@ form.num-button input {
   }
 }
 
-/* === Action lists === 
+/* === Action lists ===
 
 Used in both user and admin UIs for lists that provide both basic information
 and some kind of action.
@@ -767,6 +767,19 @@ main.login {
   position: absolute;
   white-space: nowrap;
   width: 1px;
+}
+
+/* === Share Page === */
+.role-select {
+  width: 5rem;
+  height: 32px;
+  padding: 4px 8px;
+  margin: 0rem 0.5rem;
+  text-align: center;
+  text-align-last: center;
+}
+ul.action-list.collaborators li {
+  grid-template-columns: 18rem max-content max-content;
 }
 
 /* === Publish Page === */
