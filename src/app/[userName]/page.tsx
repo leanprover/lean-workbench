@@ -90,57 +90,51 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
   return (
     <>
       <h1>Projects</h1>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+      <section>
+        {userProjects.length === 0 && (
+          <p className='empty'>No projects yet.{templates.length > 0 && ' Create one below.'}</p>
+        )}
+        <ul className='action-list'>
+          {userProjects.map(({ id, name, isPublic, _count, canPublish, createdAt, perspectives }) => (
+            <li key={id}>
+              <ProjectRow
+                projectId={id}
+                name={name}
+                isPublic={isPublic}
+                shareCount={_count.shares}
+                username={user.name}
+                canPublish={canPublish}
+                createdAt={createdAt}
+                lastAccessed={perspectives[0]?.lastAccessed ?? null}
+              />
+            </li>
+          ))}
+        </ul>
+
+        {templates.length > 0 && (
+          <NewProjectForm templates={templates} existing={userProjects.map(({ name }) => name)} userName={user.name} />
+        )}
+      </section>
+      {otherProjects.length > 0 && cfg.isPublicProjectSharingEnabled && (
         <section>
-          {userProjects.length === 0 && (
-            <p className='empty'>No projects yet.{templates.length > 0 && ' Create one below.'}</p>
-          )}
+          <h2>Other projects</h2>
           <ul className='action-list'>
-            {userProjects.map(({ id, name, isPublic, _count, canPublish, createdAt, perspectives }) => (
-              <li key={id}>
-                <ProjectRow
-                  projectId={id}
-                  name={name}
-                  isPublic={isPublic}
-                  shareCount={_count.shares}
-                  username={user.name}
-                  canPublish={canPublish}
-                  createdAt={createdAt}
-                  lastAccessed={perspectives[0]?.lastAccessed ?? null}
-                />
+            {otherProjects.map(project => (
+              <li key={project.id}>
+                <div>
+                  <div>
+                    <ProjectLink ownerUsername={project.user.name} projectName={project.name} />
+                  </div>
+                  <ShowProjectDates
+                    createdAt={project.createdAt}
+                    lastAccessed={project.perspectives[0]?.lastAccessed ?? null}
+                  />
+                </div>
               </li>
             ))}
           </ul>
-
-          {templates.length > 0 && (
-            <NewProjectForm
-              templates={templates}
-              existing={userProjects.map(({ name }) => name)}
-              userName={user.name}
-            />
-          )}
         </section>
-        {otherProjects.length > 0 && cfg.isPublicProjectSharingEnabled && (
-          <section>
-            <h2>Other projects</h2>
-            <ul className='action-list'>
-              {otherProjects.map(project => (
-                <li key={project.id}>
-                  <div>
-                    <div>
-                      <ProjectLink ownerUsername={project.user.name} projectName={project.name} />
-                    </div>
-                    <ShowProjectDates
-                      createdAt={project.createdAt}
-                      lastAccessed={project.perspectives[0]?.lastAccessed ?? null}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
+      )}
     </>
   )
 }

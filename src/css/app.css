@@ -160,12 +160,20 @@ hr {
   padding-bottom: 8px;
   margin-bottom: 16px;
 }
+/* Stacked sections stand apart from each other. */
+section + section {
+  margin-top: 32px;
+}
+/* A control that follows explanatory text or a list stands apart from it. */
+p + button,
+p + form,
+ul + button,
+ul + form {
+  margin-top: 12px;
+}
 .admin-page {
   max-width: 700px;
   padding-block-end: 25rem;
-}
-.admin-page > section {
-  margin-bottom: 32px;
 }
 
 /* === Form elements === */

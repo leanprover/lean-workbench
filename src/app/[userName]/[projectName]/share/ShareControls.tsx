@@ -49,7 +49,10 @@ export function ShareControls({ userName, projectName, isPublic, sharingEnabled,
           <button
             disabled={visibilityPending}
             onClick={() => {
-              if (isPublic && !confirm(`Revoke public access to "${projectName}"? ${revokeWarning}`)) return
+              const question = isPublic
+                ? `Revoke public access to "${projectName}"? ${revokeWarning}`
+                : `Make "${projectName}" public? Any logged-in user will be able to open and edit it.`
+              if (!confirm(question)) return
               startTransition(() => visibilityAction({ ...target, isPublic: !isPublic }))
             }}
           >
@@ -62,30 +65,32 @@ export function ShareControls({ userName, projectName, isPublic, sharingEnabled,
       <section>
         <h2>Specific users</h2>
         {collaborators.length === 0 && <p className='empty'>Not shared with anyone.</p>}
-        <ul className='action-list'>
-          {collaborators.map(user => (
-            <li key={user.id}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <AvatarIcon user={user} />
-                <Link href={`/${user.name}`}>{user.displayName ?? user.name}</Link>
-                {user.displayName && <code>{user.name}</code>}
-              </div>
-              <div />
-              <div className='actions'>
-                <button
-                  className='delete'
-                  disabled={unsharePending}
-                  onClick={() => {
-                    if (!confirm(`Stop sharing "${projectName}" with ${user.name}? ${revokeWarning}`)) return
-                    startTransition(() => unshareAction({ ...target, targetUserId: user.id }))
-                  }}
-                >
-                  Remove
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {collaborators.length > 0 && (
+          <ul className='action-list'>
+            {collaborators.map(user => (
+              <li key={user.id}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <AvatarIcon user={user} />
+                  <Link href={`/${user.name}`}>{user.displayName ?? user.name}</Link>
+                  {user.displayName && <code>{user.name}</code>}
+                </div>
+                <div />
+                <div className='actions'>
+                  <button
+                    className='delete'
+                    disabled={unsharePending}
+                    onClick={() => {
+                      if (!confirm(`Stop sharing "${projectName}" with ${user.name}? ${revokeWarning}`)) return
+                      startTransition(() => unshareAction({ ...target, targetUserId: user.id }))
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
         {unshareError && <ErrorBox>{unshareError}</ErrorBox>}
 
         {sharingEnabled && (
