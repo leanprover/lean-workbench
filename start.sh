@@ -53,9 +53,10 @@ git config --global advice.detachedHead false
 # This user namespace's user id and group id mappings (`inside-sandbox:outside-sandbox:count`) must match the mapping expected in shared/node/bwrap.ts.
 SANDBOX_USERNS=/run/workbench-userns
 touch "$SANDBOX_USERNS"
-unshare --user="$SANDBOX_USERNS" --keep-caps --map-users=1000:61347:1 --map-groups=1000:61347:1 \
-    sh -c 'echo 0 > /proc/sys/user/max_user_namespaces' # Prevent sandboxed code from creating user namespaces
-if ! $?; then
+
+if ! unshare --user="$SANDBOX_USERNS" --keep-caps --map-users=1000:61347:1 --map-groups=1000:61347:1 \
+        sh -c 'echo 0 > /proc/sys/user/max_user_namespaces'
+then
     printf "[start.sh] Could not create user namespace for sandboxes at %s.\n" "$SANDBOX_USERNS"
     exit 1
 fi
