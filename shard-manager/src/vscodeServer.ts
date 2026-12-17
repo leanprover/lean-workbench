@@ -59,6 +59,10 @@ interface VscodeServerHandleArgs {
   owner: { id: string; name: string }
   project: BaseProject
   perspectiveId: string
+  /** Whether the viewer may change project files. */
+  writable: boolean
+  /** Token registered with the project's collab server for this session. */
+  collabToken: string
   removeServerFromMap: () => void
 }
 
@@ -84,12 +88,22 @@ export class VscodeServerHandle implements AsyncDisposable {
   readonly viewer
   readonly owner
   readonly project
+  readonly writable
+  readonly collabToken
   readonly createdAt
   /** Callback given to constructor that removes this server from the map of servers.
    * Called synchronously as the first step in `[Symbol.asyncDispose]`.  */
   readonly removeServerFromMap
 
-  constructor({ viewer, owner, project, perspectiveId, removeServerFromMap }: VscodeServerHandleArgs) {
+  constructor({
+    viewer,
+    owner,
+    project,
+    perspectiveId,
+    writable,
+    collabToken,
+    removeServerFromMap,
+  }: VscodeServerHandleArgs) {
     const { promise, resolve, reject } = Promise.withResolvers<void>()
     this.started = promise
     this.resolveStarted = resolve
@@ -99,6 +113,8 @@ export class VscodeServerHandle implements AsyncDisposable {
     this.viewer = viewer
     this.owner = owner
     this.project = project
+    this.writable = writable
+    this.collabToken = collabToken
     this.createdAt = new Date().toISOString()
     this.removeServerFromMap = removeServerFromMap
   }
@@ -253,6 +269,8 @@ export class VscodeServerHandle implements AsyncDisposable {
               },
             },
             syncPatterns: [path.join(sandboxProjectDir, '**', '*')],
+            readOnly: !this.writable,
+            collabToken: this.collabToken,
           }
           workspaceMdataPipe.end(JSON.stringify(workspaceMetadata))
 

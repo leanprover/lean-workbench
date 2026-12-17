@@ -1,6 +1,6 @@
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider'
 import { COLLAB_TRPC_ROUTE, type CollabRouter } from '@leanprover/workbench-collab-server'
-import { BWRAP_COLLAB_SOCK_PATH, type WorkspaceMetadata } from '@leanprover/workbench-shared'
+import { BWRAP_COLLAB_SOCK_PATH, COLLAB_TOKEN_PARAM, type WorkspaceMetadata } from '@leanprover/workbench-shared'
 import { waitForFileToExist } from '@leanprover/workbench-shared/node'
 import { createTRPCClient, createWSClient, type TRPCClient, type TRPCWebSocketClient, wsLink } from '@trpc/client'
 import vs from 'vscode'
@@ -59,14 +59,15 @@ export async function connectToCollabServer(
     return undefined
   }
 
+  const query = `?${COLLAB_TOKEN_PARAM}=${encodeURIComponent(mdata.collabToken)}`
   const collabSock = new HocuspocusProviderWebsocket({
-    url: `ws+unix:${BWRAP_COLLAB_SOCK_PATH}:/`,
+    url: `ws+unix:${BWRAP_COLLAB_SOCK_PATH}:/${query}`,
     // Must use the `ws` package for https://github.com/websockets/ws/blob/master/doc/ws.md#ipc-connections.
     WebSocketPolyfill: WebSocket,
   })
 
   const tRpcWs = createWSClient({
-    url: `ws+unix:${BWRAP_COLLAB_SOCK_PATH}:${COLLAB_TRPC_ROUTE}`,
+    url: `ws+unix:${BWRAP_COLLAB_SOCK_PATH}:${COLLAB_TRPC_ROUTE}${query}`,
     WebSocket: WebSocket as unknown as typeof globalThis.WebSocket,
   })
   const tRpc = createTRPCClient<CollabRouter>({ links: [wsLink({ client: tRpcWs })] })

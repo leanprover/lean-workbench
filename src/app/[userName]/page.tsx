@@ -1,5 +1,7 @@
 import { compareLastAccessedDesc, zUserName } from '@leanprover/workbench-shared'
 import { getProjectDir } from '@leanprover/workbench-shared/node'
+import { type Route } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import z from 'zod'
 
@@ -78,6 +80,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
           name: true,
           createdAt: true,
           user: { select: { name: true } },
+          shares: { where: { userId: user.id }, select: { role: true } },
           perspectives: { where: { viewerId: user.id }, select: { lastAccessed: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -119,19 +122,33 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
         <section>
           <h2>Other projects</h2>
           <ul className='action-list'>
-            {otherProjects.map(project => (
-              <li key={project.id}>
-                <div>
+            {otherProjects.map(project => {
+              const role = project.shares[0]?.role ?? 'view'
+              return (
+                <li key={project.id}>
                   <div>
-                    <ProjectLink ownerUsername={project.user.name} projectName={project.name} />
+                    <div>
+                      <ProjectLink ownerUsername={project.user.name} projectName={project.name} />
+                      <span style={{ color: '#90a4ae', marginLeft: '0.5rem' }}>{role}</span>
+                    </div>
+                    <ShowProjectDates
+                      createdAt={project.createdAt}
+                      lastAccessed={project.perspectives[0]?.lastAccessed ?? null}
+                    />
                   </div>
-                  <ShowProjectDates
-                    createdAt={project.createdAt}
-                    lastAccessed={project.perspectives[0]?.lastAccessed ?? null}
-                  />
-                </div>
-              </li>
-            ))}
+                  {role === 'admin' && (
+                    <div className='actions'>
+                      <Link
+                        className='button'
+                        href={`/${project.user.name}/${encodeURIComponent(project.name)}/share` as Route}
+                      >
+                        Sharing
+                      </Link>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </section>
       )}

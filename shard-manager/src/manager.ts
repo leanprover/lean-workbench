@@ -98,14 +98,16 @@ const ensureSession = t.procedure
         project: zBaseProject,
         perspectiveId: z.uuidv4(),
         packageSets: z.array(z.string()),
+        /** Whether the viewer may change project files. */
+        writable: z.boolean(),
       }),
     ),
   )
   .output(reportingParse(z.null()))
   .mutation(opts =>
     trackMutation(async () => {
-      const { viewer, owner, project, packageSets, perspectiveId } = opts.input
-      await ensureSessionImpl(viewer, owner, project, packageSets, perspectiveId)
+      const { viewer, owner, project, packageSets, perspectiveId, writable } = opts.input
+      await ensureSessionImpl(viewer, owner, project, packageSets, perspectiveId, writable)
       return null
     }),
   )

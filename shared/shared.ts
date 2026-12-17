@@ -127,6 +127,10 @@ export const zWorkspaceMetadata = z.object({
   /** Files that should be excluded from collaborative sync.
    * Patterns are matched with minimatch. */
   excludeSyncPatterns: z.array(z.string()).optional(),
+  /** Whether the viewer may only read the project, whose mount is then read-only. */
+  readOnly: z.boolean(),
+  /** Identifies this session to `collab-server`, which grants it write access accordingly. */
+  collabToken: z.string(),
 })
 
 /** Name of the `collab-server` UDS file. */
@@ -152,6 +156,18 @@ export const BWRAP_COLLAB_DB_PATH = `${BWRAP_COLLAB_DATA_DIR}/collab.db`
 
 /** Collab-server socket path in the VSCode and collab-server bwraps. */
 export const BWRAP_COLLAB_SOCK_PATH = `${BWRAP_COLLAB_SOCK_DIR}/${COLLAB_SOCKET_FILENAME}`
+
+/** URL query parameter by which editor sessions present their collab token to `collab-server`. */
+export const COLLAB_TOKEN_PARAM = 'token'
+/** Shape of a collab token: 32 random bytes in hex. */
+export const COLLAB_TOKEN_RE = /^[0-9a-f]{64}$/
+/** What a collab token entitles its session to. */
+export type CollabAccess = 'ro' | 'rw'
+/** Directory, under collab-server's data directory,
+ * in which the shard manager registers each editor session's collab token
+ * as a file named by the token and containing its {@link CollabAccess}. */
+export const collabTokensDir = (collabDataDir: string) => `${collabDataDir}/tokens`
+export const collabTokenPath = (collabDataDir: string, token: string) => `${collabTokensDir(collabDataDir)}/${token}`
 
 /** Pseudo-email for the admin user */
 export const adminEmail = 'admin@admin.localhost'

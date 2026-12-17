@@ -79,10 +79,16 @@ export class ShardCoordinator {
     }
   }
 
-  /** Starts a session for `viewer` to read/edit `project` owned by `owner`,
+  /** Starts a session for `viewer` to read (and, if `writable`, edit) `project` owned by `owner`,
    * reusing a current session if one already exists.
    * Assumes that `viewer` has permissions to view `project`. */
-  async ensureSession(viewer: User, owner: User, project: Project, perspectiveId: string): Promise<void> {
+  async ensureSession(
+    viewer: User,
+    owner: User,
+    project: Project,
+    perspectiveId: string,
+    writable: boolean,
+  ): Promise<void> {
     const packageSets = await getDb().projectPackageSet.findMany({ where: { projectId: project.id } })
     await shardConnection.ensureSession.mutate({
       viewer,
@@ -90,6 +96,7 @@ export class ShardCoordinator {
       project,
       perspectiveId,
       packageSets: packageSets.map(({ packageSet }) => packageSet),
+      writable,
     })
   }
 

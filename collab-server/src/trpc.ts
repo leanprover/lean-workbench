@@ -1,3 +1,4 @@
+import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 
 import type { Extension } from '@hocuspocus/server'
@@ -9,18 +10,19 @@ import { z } from 'zod'
 /** A Hocuspocus extension that serves {@link router} over WebSockets at {@link path},
  * letting Hocuspocus handle connections to other paths.
  * {@link path} should include the leading slash.
- * tRPC procedures receive {@link ctx} as their context. */
+ * tRPC procedures receive the context that {@link createContext} derives from the upgrade request
+ * (once per connection; throwing rejects the connection). */
 export function trpcExtension<TRouter extends AnyRouter>(
   router: TRouter,
   path: string,
-  ctx: inferRouterContext<TRouter>,
+  createContext: (req: IncomingMessage) => Promise<inferRouterContext<TRouter>> | inferRouterContext<TRouter>,
 ): Extension {
   // https://github.com/websockets/ws/blob/master/README.md#multiple-servers-sharing-a-single-https-server
   const wss = new WebSocketServer({ noServer: true })
   wss.on('connection', ws => {
     ws.on('error', console.error)
   })
-  applyWSSHandler({ wss, router, createContext: () => ctx })
+  applyWSSHandler({ wss, router, createContext: ({ req }) => createContext(req) })
   return {
     extensionName: 'tRPC',
     async onUpgrade({ request, socket, head }) {

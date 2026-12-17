@@ -62,6 +62,13 @@ export async function activate(ctx: vs.ExtensionContext) {
 
   if (!(await ensureProjectFolderOpen(mdata, log))) return
 
+  // Read-only viewers get read-only editors, so that they cannot type edits
+  // that would propagate to other viewers through the collab server.
+  // The setting lives in the viewer's per-project home directory, so clear it once they may edit.
+  await vs.workspace
+    .getConfiguration('files')
+    .update('readonlyInclude', mdata.readOnly ? { '**': true } : undefined, vs.ConfigurationTarget.Global)
+
   // VSCode disposes subscriptions in-order, so push to the front.
   ctx.subscriptions.unshift(
     vs.commands.registerCommand('leanprover-workbench.previewFile', async (uri?: vs.Uri) => {

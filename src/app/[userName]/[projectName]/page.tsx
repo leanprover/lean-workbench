@@ -6,7 +6,7 @@ import z from 'zod'
 import { requireAuth } from '@/lib/server/auth'
 import { getDb } from '@/lib/server/db'
 import { getShardCoordinator } from '@/lib/server/shardConnection'
-import { getProjectForViewer, getVscUrl } from '@/lib/server/util'
+import { getProjectForViewer, getVscUrl, roleAtLeast } from '@/lib/server/util'
 
 export const instant = false
 
@@ -31,7 +31,7 @@ export default async function EditorSession({ params: params_ }: { params: Promi
 
   const proj = await getProjectForViewer(session.user, params.userName, params.projectName)
   if (!proj) notFound() // 404 rather than 403 to avoid leaking the existence of inaccessible projects.
-  const { owner, project } = proj
+  const { owner, project, role } = proj
 
   const perspective = await getDb().projectPerspective.upsert({
     where: { projectId_viewerId: { viewerId: session.user.id, projectId: project.id } },
@@ -41,7 +41,7 @@ export default async function EditorSession({ params: params_ }: { params: Promi
 
   const coordinator = getShardCoordinator()
   // may throw to error boundary (e.g. if the project folder isn't accessible)
-  await coordinator.ensureSession(session.user, owner, project, perspective.id)
+  await coordinator.ensureSession(session.user, owner, project, perspective.id, roleAtLeast(role, 'edit'))
 
   const vscUrl = getVscUrl(perspective.id)
 

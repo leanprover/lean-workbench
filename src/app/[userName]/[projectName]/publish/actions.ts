@@ -6,7 +6,7 @@ import z from 'zod'
 
 import { getConfig, isPublishingEnabled } from '@/lib/server/config'
 import { deletePublications, startPublish } from '@/lib/server/publish'
-import { requireProjectOwner, serverAction, submitAction } from '@/lib/server/util'
+import { requireProjectAdmin, serverAction, submitAction } from '@/lib/server/util'
 import { detectViews, versoPlan } from '@/lib/server/views'
 import { type ActionResponse } from '@/lib/util'
 
@@ -22,7 +22,7 @@ export const startPublishing = submitAction(
   async ({ userName, projectName, kind }): Promise<ActionResponse<boolean>> => {
     if (!isPublishingEnabled(getConfig())) return { error: 'Publishing is not configured on this server.' }
 
-    const { owner, project } = await requireProjectOwner(userName, projectName)
+    const { owner, project } = await requireProjectAdmin(userName, projectName)
     const manifest = await detectViews(getProjectDir(owner, project.id))
     if (manifest.type === 'missing') return { error: 'This project no longer declares anything to publish.' }
     if (manifest.type === 'invalid') return { error: manifest.error }
@@ -38,7 +38,7 @@ export const startPublishing = submitAction(
 
 /** Take a publication out of service and remove its files. */
 export const unpublish = serverAction(zPublishTarget, async ({ userName, projectName, kind }) => {
-  const { project } = await requireProjectOwner(userName, projectName)
+  const { project } = await requireProjectAdmin(userName, projectName)
   await deletePublications({ projectId: project.id, kind })
   return { ok: undefined }
 })

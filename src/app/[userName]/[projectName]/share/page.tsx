@@ -5,7 +5,7 @@ import z from 'zod'
 import { ErrorBox } from '@/app/components/ErrorBox'
 import { getConfig } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
-import { requireProjectOwner } from '@/lib/server/util'
+import { requireProjectAdmin } from '@/lib/server/util'
 
 import { ShareControls } from './ShareControls'
 
@@ -24,10 +24,10 @@ export default async function SharePage({ params: params_ }: { params: Promise<P
   if (!parsed.success) notFound()
   const { userName, projectName } = parsed.data
 
-  const { owner, project } = await requireProjectOwner(userName, projectName)
+  const { owner, project } = await requireProjectAdmin(userName, projectName)
   const shares = await getDb().projectShare.findMany({
     where: { projectId: project.id },
-    select: { user: { select: { id: true, name: true, displayName: true, image: true } } },
+    select: { role: true, user: { select: { id: true, name: true, displayName: true, image: true } } },
     orderBy: { createdAt: 'asc' },
   })
   const sharingEnabled = !!getConfig().isPublicProjectSharingEnabled
@@ -37,8 +37,8 @@ export default async function SharePage({ params: params_ }: { params: Promise<P
       <h1>Share {project.name}</h1>
       {!sharingEnabled && (
         <ErrorBox>
-          Project sharing is disabled on this server. Until an administrator enables it, nobody but you can access this
-          project, whatever is configured here.
+          Project sharing is disabled on this server. Until an administrator enables it, nobody but the owner can access
+          this project, whatever is configured here.
         </ErrorBox>
       )}
       <ShareControls
@@ -46,7 +46,7 @@ export default async function SharePage({ params: params_ }: { params: Promise<P
         projectName={project.name}
         isPublic={project.isPublic}
         sharingEnabled={sharingEnabled}
-        collaborators={shares.map(s => s.user)}
+        collaborators={shares.map(s => ({ ...s.user, role: s.role }))}
       />
     </>
   )

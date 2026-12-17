@@ -2,6 +2,7 @@
 CREATE TABLE "project_share" (
     "projectId" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
+    "role" TEXT NOT NULL,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY ("projectId", "userId"),

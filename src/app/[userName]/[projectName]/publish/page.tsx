@@ -8,7 +8,7 @@ import { ErrorBox } from '@/app/components/ErrorBox'
 import { getConfig, isPublishingEnabled } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
 import { durablePublicationUrl, publicationUrl, publishTrackingKey } from '@/lib/server/publish'
-import { requireProjectOwner } from '@/lib/server/util'
+import { requireProjectAdmin } from '@/lib/server/util'
 import { describeView, detectViews, PUBLISH_MANIFEST_FILE, VIEW_DISPLAY_NAMES } from '@/lib/server/views'
 
 import { type PublicationInfo, PublishCard } from './PublishCard'
@@ -36,7 +36,7 @@ export default async function PublishPage({ params: params_ }: { params: Promise
   if (!parsed.success) notFound()
   const { userName, projectName } = parsed.data
 
-  const { owner, project } = await requireProjectOwner(userName, projectName)
+  const { owner, project } = await requireProjectAdmin(userName, projectName)
   const manifest = await detectViews(getProjectDir(owner, project.id))
   // A project that declares no manifest has no publishing interface at all.
   if (manifest.type === 'missing') notFound()

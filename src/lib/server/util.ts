@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation'
 import type z from 'zod'
 
 import type { ActionResponse } from '@/lib/util'
-import type { Project } from '@/prisma/generated/client'
+import type { Project, ProjectRole } from '@/prisma/generated/client'
 
 import { requireAuth, type User } from './auth'
 import { getConfig, type ServerConfig } from './config'
@@ -50,18 +50,35 @@ export function submitAction<S extends z.ZodType, T = void>(
   }
 }
 
-/** The project fields {@link canAccessProject} needs, as a Prisma `select`. */
-export const projectAccessSelect = { userId: true, isPublic: true, shares: { select: { userId: true } } } as const
+/** The project fields {@link projectRole} needs, as a Prisma `select`. */
+export const projectAccessSelect = {
+  userId: true,
+  isPublic: true,
+  shares: { select: { userId: true, role: true } },
+} as const
 
-type ProjectAccess = { userId: string; isPublic: boolean; shares: { userId: string }[] }
+type ProjectAccess = { userId: string; isPublic: boolean; shares: { userId: string; role: ProjectRole }[] }
 
-/** Whether {@link user} may open, read and edit {@link project}:
- * the owner always may; others only while sharing is enabled on this server,
- * and only if the project is public or shared with them. */
-export function canAccessProject(user: { id: string }, project: ProjectAccess): boolean {
-  if (user.id === project.userId) return true
-  if (!getConfig().isPublicProjectSharingEnabled) return false
-  return project.isPublic || project.shares.some(share => share.userId === user.id)
+/** A role on a project, or ownership, which outranks every role. */
+export type HeldRole = ProjectRole | 'owner'
+
+const ROLE_RANK: Record<HeldRole, number> = { view: 1, edit: 2, admin: 3, owner: 4 }
+
+/** Whether {@link held} grants everything {@link role} does. */
+export function roleAtLeast(held: HeldRole, role: ProjectRole): boolean {
+  return ROLE_RANK[held] >= ROLE_RANK[role]
+}
+
+/** The role {@link user} holds on {@link project}, or `null` if they may not access it at all.
+ * The owner always holds `owner`; while sharing is enabled on this server,
+ * others hold the role the project is shared with them under,
+ * or `view` if the project is public. */
+export function projectRole(user: { id: string }, project: ProjectAccess): HeldRole | null {
+  if (user.id === project.userId) return 'owner'
+  if (!getConfig().isPublicProjectSharingEnabled) return null
+  const share = project.shares.find(s => s.userId === user.id)
+  if (share) return share.role
+  return project.isPublic ? 'view' : null
 }
 
 /** Check that a perspective is associated with a user, and that the user can access the project with that perspective */
@@ -70,12 +87,12 @@ export async function isPerspectiveValidForUser(userId: string, perspectiveId: s
     where: { id: perspectiveId },
     select: { viewerId: true, project: { select: projectAccessSelect } },
   })
-  return perspective?.viewerId === userId && canAccessProject({ id: userId }, perspective.project)
+  return perspective?.viewerId === userId && projectRole({ id: userId }, perspective.project) !== null
 }
 
 /**
  * If a the given User can access <ownerName>/<projectName>,
- * return both the owner and project records.
+ * return both the owner and project records along with the role the user holds.
  *
  * Otherwise, return null.
  */
@@ -83,7 +100,7 @@ export async function getProjectForViewer(
   sessionUser: User,
   ownerName: string,
   projectName: string,
-): Promise<{ owner: User; project: Project } | null> {
+): Promise<{ owner: User; project: Project; role: HeldRole } | null> {
   const db = getDb()
 
   const owner = await db.user.findUnique({ where: { name: ownerName } })
@@ -95,25 +112,21 @@ export async function getProjectForViewer(
   })
   if (!project) return null
 
-  if (canAccessProject(sessionUser, project)) return { owner, project }
-  return null
+  const role = projectRole(sessionUser, project)
+  if (role === null) return null
+  return { owner, project, role }
 }
 
-/** Resolve `<userName>/<projectName>` for an owner-only route,
- * where the requesting user must be the project's owner.
+/** Resolve `<userName>/<projectName>` for a route that changes project settings,
+ * where the requesting user must be the project's owner or hold the `admin` role on it.
  *
  * Anything the requester may not act on is reported as 404 rather than 403,
  * so the route does not leak the existence of other people's projects. */
-export async function requireProjectOwner(userName: string, projectName: string) {
-  const { user: viewer } = await requireAuth()
-  const db = getDb()
-  const owner = await db.user.findUnique({ where: { name: userName } })
-  if (!owner || owner.id !== viewer.id) notFound()
-  const project = await db.project.findUnique({
-    where: { userId_name: { userId: owner.id, name: projectName } },
-  })
-  if (!project) notFound()
-  return { owner, project }
+export async function requireProjectAdmin(userName: string, projectName: string) {
+  const { user } = await requireAuth()
+  const found = await getProjectForViewer(user, userName, projectName)
+  if (!found || !roleAtLeast(found.role, 'admin')) notFound()
+  return found
 }
 
 export function getVscUrl(perspectiveId: string, config: ServerConfig = getConfig()) {

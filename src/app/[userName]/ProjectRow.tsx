@@ -81,7 +81,7 @@ export function ProjectRow({
   const sharingDisabledNote = cfg.isPublicProjectSharingEnabled
     ? ''
     : ', though all project sharing is currently disabled'
-  const publicDescription = `Project is editable by any logged-in user${sharingDisabledNote}`
+  const publicDescription = `Project is viewable by any logged-in user${sharingDisabledNote}`
   const sharedDescription = `Project is shared with ${shareCount} ${shareCount === 1 ? 'user' : 'users'}${sharingDisabledNote}`
   const sharePath = `/${username}/${encodeURIComponent(name)}/share` as const
 

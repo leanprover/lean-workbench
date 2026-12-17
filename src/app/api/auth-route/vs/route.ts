@@ -2,7 +2,7 @@ import { vscSocketPath } from '@leanprover/workbench-shared/node'
 import { forbidden } from 'next/navigation'
 
 import { getDb } from '@/lib/server/db'
-import { canAccessProject, projectAccessSelect } from '@/lib/server/util'
+import { projectAccessSelect, projectRole } from '@/lib/server/util'
 import { getValidatedCredentialCookies } from '@/lib/server/vscAuth'
 
 /** Queried by Nginx to ensure the sending user can access the given editor session.
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
     },
   })
   if (!perspective) forbidden() // Project (or perspective) was deleted or bogus
-  if (!canAccessProject(perspective.viewer, perspective.project)) forbidden() // Access through this perspective was revoked
+  if (projectRole(perspective.viewer, perspective.project) === null) forbidden() // Access through this perspective was revoked
   const editorCredentials = await getValidatedCredentialCookies(req.headers.get('Cookie') ?? '')
   if (!editorCredentials.some(({ userId }) => userId === perspective.viewer.id)) forbidden() // Credentials not valid for this perspective
   return new Response(null, { status: 200, headers: { 'X-Socket-Path': vscSocketPath(perspectiveId) } })

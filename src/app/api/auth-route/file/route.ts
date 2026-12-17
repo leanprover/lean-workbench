@@ -5,7 +5,7 @@ import { getProjectDir } from '@leanprover/workbench-shared/node'
 import { forbidden } from 'next/navigation'
 
 import { getDb } from '@/lib/server/db'
-import { canAccessProject, projectAccessSelect } from '@/lib/server/util'
+import { projectAccessSelect, projectRole } from '@/lib/server/util'
 import { getValidatedCredentialCookies } from '@/lib/server/vscAuth'
 
 /** Queried by Nginx to authorize a request at a `file-<projectId>.` origin.
@@ -37,6 +37,6 @@ export async function GET(req: Request) {
   if (realFilePath !== realRootDir && !realFilePath.startsWith(realRootDir + path.sep)) forbidden()
 
   const editorCredentials = await getValidatedCredentialCookies(req.headers.get('Cookie') ?? '')
-  if (!editorCredentials.some(({ userId }) => canAccessProject({ id: userId }, project))) forbidden() // No access to project
+  if (!editorCredentials.some(({ userId }) => projectRole({ id: userId }, project) !== null)) forbidden() // No access to project
   return new Response(null, { status: 200, headers: { 'X-Validated-File-Path': realFilePath } })
 }

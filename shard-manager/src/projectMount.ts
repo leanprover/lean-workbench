@@ -10,6 +10,11 @@ import {
   getWorkspacesDir,
 } from '@leanprover/workbench-shared/node'
 
+/** The same binding as {@link ProjectMountHandle.bindArgs}, but read-only inside the sandbox. */
+export function readOnlyBindArgs(bindArgs: string[]): string[] {
+  return bindArgs.map(arg => (arg === '--bind' ? '--ro-bind' : arg))
+}
+
 export class ProjectMountHandle implements AsyncDisposable {
   /** `bwrap` args to bind the project tree, passed to sandboxes that access the project. */
   readonly bindArgs

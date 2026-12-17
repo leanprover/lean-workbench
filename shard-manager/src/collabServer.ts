@@ -8,6 +8,9 @@ import {
   BWRAP_COLLAB_SOCK_DIR,
   bwrapProjectDir,
   COLLAB_SOCKET_FILENAME,
+  type CollabAccess,
+  collabTokenPath,
+  collabTokensDir,
 } from '@leanprover/workbench-shared'
 import {
   bindReadOnly,
@@ -67,6 +70,10 @@ export class CollabServerHandle implements AsyncDisposable {
     this.starting = (async () => {
       await fs.mkdir(this.dataDir, { recursive: true })
       await fs.chown(this.dataDir, USER_UID, USER_GID)
+      // Tokens from earlier runs belong to sessions that no longer exist.
+      // The directory stays owned by the shard manager: the server only reads it.
+      await fs.rm(collabTokensDir(this.dataDir), { recursive: true, force: true })
+      await fs.mkdir(collabTokensDir(this.dataDir))
       await fs.mkdir(this.socketDir, { recursive: true })
       await fs.chown(this.socketDir, USER_UID, USER_GID)
       this.disposables.defer(async () => {
@@ -114,6 +121,15 @@ export class CollabServerHandle implements AsyncDisposable {
       ])
     })()
     await this.starting
+  }
+
+  /** Let an editor session presenting {@link token} connect, with the given access. */
+  async registerToken(token: string, access: CollabAccess) {
+    await fs.writeFile(collabTokenPath(this.dataDir, token), access)
+  }
+
+  async unregisterToken(token: string) {
+    await fs.rm(collabTokenPath(this.dataDir, token), { force: true })
   }
 
   /** Add a callback to the LIFO {@link AsyncDisposableStack} that runs on `dispose()`

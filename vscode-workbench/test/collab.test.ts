@@ -146,9 +146,9 @@ suite('Collaborative editing', () => {
       stopOnSignals: false,
       quiet: true,
       extensions: [
-        trpcExtension(collabRouter, COLLAB_TRPC_ROUTE, {
+        trpcExtension(collabRouter, COLLAB_TRPC_ROUTE, () => ({
           openDocument: () => {},
-        }),
+        })),
       ],
     })
     await new Promise<void>(resolve => server.httpServer.listen(0, '127.0.0.1', resolve))

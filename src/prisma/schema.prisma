@@ -116,7 +116,7 @@ model Project {
   updatedAt    DateTime             @default(now()) @updatedAt
   /// Which template the project was created from.
   template     String
-  /// Whether every logged-in user may access the project.
+  /// Whether every logged-in user may view the project.
   isPublic     Boolean              @default(false)
   /// Individual users (other than the owner) who may access the project.
   shares       ProjectShare[]
@@ -148,13 +148,24 @@ model Publication {
   @@map("publication")
 }
 
+/// What a user may do with a project they do not own.
+/// `view`: open the project read-only (what a public project grants everyone).
+/// `edit`: also change its files.
+/// `admin`: also change its settings (sharing, publishing).
+enum ProjectRole {
+  view
+  edit
+  admin
+}
+
 /// Grants one user access to a project they do not own.
 model ProjectShare {
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   projectId String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
-  createdAt DateTime @default(now())
+  role      ProjectRole
+  createdAt DateTime    @default(now())
 
   @@id([projectId, userId])
   @@index([userId])
