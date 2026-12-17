@@ -47,6 +47,7 @@ const server = new Server({
         upsertDocument(docName, Y.encodeStateAsUpdate(doc))
         doc.destroy()
       },
+      documentExists,
     }),
     new Database({
       async fetch({ documentName }) {

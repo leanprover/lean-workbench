@@ -41,6 +41,7 @@ export function trpcExtension<TRouter extends AnyRouter>(
 /** Implementations of {@link collabRouter} tRPC procedures. */
 export interface CollabContext {
   openDocument: (docName: string, initialText: string) => void
+  documentExists: (docName: string) => boolean
 }
 
 const t = initTRPC.context<CollabContext>().create()
@@ -55,6 +56,10 @@ export const collabRouter = t.router({
   openDocument: t.procedure
     .input(z.object({ docName: z.string(), initialText: z.string() }))
     .mutation(({ ctx, input: { docName, initialText } }) => ctx.openDocument(docName, initialText)),
+  /** Indicate whether a Y.Doc named `docName` exists, without changing state. */
+  documentExists: t.procedure
+    .input(z.object({ docName: z.string() }))
+    .query(({ ctx, input }) => ctx.documentExists(input.docName)),
 })
 
 export type CollabRouter = typeof collabRouter
