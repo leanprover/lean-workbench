@@ -1,0 +1,162 @@
+---
+name: workbench-collab
+description: If `/workspace/.collab-server-socket/collab.sock` exists, files must be accessed and edited with an awareness of the "collaboration server." Use this skill before reading, writing, or modifying any files.
+---
+
+# Editing files in Lean Workbench
+
+You are in a [Lean Workbench](https://github.com/leanprover/lean-workbench) environment.
+Collaborative editors share files' contents through a [Hocuspocus](https://github.com/ueberdosis/hocuspocus)/[Yjs](https://github.com/yjs/yjs) interface, **collab-server**, that connects via `/workspace/.collab-server-socket/collab.sock`.
+If that file is not present, then ignore this skill.
+
+You have a tool that can be invoked on the command line, `agent-collab.mjs`, to assist in interacting with the collab server. It is located at `scripts/agent-collab.mjs` relative to this file.
+
+The rules:
+ - **Edits to text files should, by default, be made through the agent-collab tool,** and not your own file tools or shell redirections.
+ - **Disk edits may only be made to files that are untracked by collab-server,** and only immediately after checking that their status is not `tracked`.
+ - **Use `presence` to show that you are online.**
+
+## Why this matters
+
+Once a file in a Lean Workbench project is tracked by the collab-server, the collab-server copy, not the filesystem, is the source of truth for that file.
+The file on disk is just the last version someone saved.
+
+ - **Edits made through collab-server show up live** for all users.
+   Your cursor will be present on the text you most recently changed.
+ - **The collab-server will generally not write to disk.**
+   A collaborative edit reaches the disk only when someone saves it in the editor.
+ - **Edits written to disk are not shared and will cause conflicts.**
+   At best, the user will see a whole-file reload, with no author and no cursor.
+   At worst, the user will get a confusing error about a conflict the next time they try to save, or your change will be silently undone.
+
+The agent-collab tool will ensure that edits go directly to disk when they fall outside the collab-server's purview, and go to the collab-server when they are tracked.
+
+## The agent-collab tool
+
+`agent-collab.mjs` is a self-contained Node script that can be invoked on the command line. (It works with the Node ≥ 24 installed on this system at `/usr/bin/node`.) The tool always resolves relative paths against the project root `/workspace/<project>`, not against the current directory.
+
+```sh
+AC="node /path/to/workbench-collab/scripts/agent-collab.mjs"
+export WB_COLLAB_NAME="Claude"                # the name shown on your cursor; use your agent name
+
+$AC status Main.lean Foo/Bar.lean             # one "tracked|not-tracked|not-synced<TAB>path" line per file
+$AC read Main.lean                            # print a file's current state
+$AC edit Main.lean < blocks                   # apply search/replace blocks
+$AC sync Main.lean                            # write a tracked file to disk
+$AC write New.lean < text                     # create or replace a whole file
+$AC presence start|stop|status|clear|collapse # appear online in the background (see below)
+```
+
+Exit codes: `0` ok, `1` error (leaving everything unchanged unless the message says otherwise), `2` usage error or malformed input (nothing was changed).
+
+Each command reports its route on stderr, for example `agent-collab: Main.lean: via collab, unsaved until someone saves it in an editor…` or `agent-collab: Foo.lean: via disk`.
+Watch for "via collab": it means the disk now lags behind.
+
+The tool only handles UTF-8 text files; binary files are refused.
+
+The `edit` and `write` commands accept a `--dry-run` option that will never change files on disk or modify the collab-server's state, as well as a `--file <filename>` option that reads from a file instead of from standard input.
+(Relative paths are interpreted relative to the current directory for `--file` arguments, the usual CLI convention.)
+
+### File status
+
+| `$AC status <file>` | Meaning | `read` / `edit` / `write` go via |
+| --- | --- | --- |
+| `tracked` | The file's source of truth is the collab-server: it is or was open in an editor | **The collab-server**, live, as you |
+| `not-tracked` | Never opened in an editor | The disk |
+| `not-synced` | Outside Workbench's sync patterns | The disk |
+
+By making edits through agent-collab.mjs, you don't need to make the call as to where the edits go.
+This matters because a file can become `tracked` at any moment when a user or IDE integration opens it. Disk edits to files that are not `tracked` are inherently subject to a race condition with a user who is also opening the same file.
+
+A `tracked` file may stay `tracked` even after a tab is closed.
+If a user expresses confusion that a `tracked` file is not appearing as edited on the disk or a desire for edits to appear on disk (for instance, because they are working on a downstream Lean file and want to use a new definition you've added), it is acceptable to use the `$AC sync <file>` option to ensure that the disk copy matches the tracked version.
+
+### Interacting with other tools
+
+When the user is primarily acting inside of a single Lean file, or between files that do not depend on each other, they are probably getting feedback from the Lean extension to Visual Studio Code.
+Visual Studio Code does not have an inherent awareness of the collab-server, but the Lean Workbench extension ensures (for paths matching a certain pattern) that the collab-server state is always synced with the open buffers in Visual Studio Code.
+
+Compilers, `lake build`, tests and `grep` read the **disk**, which has no awareness of unsaved collab edits.
+If a file `Foo.lean` imports `Bar.lean`, the user will not see changes to `Bar.lean` in `Foo.lean`'s infoview until `Bar.lean` is saved to disk.
+(Once `Bar.lean` is saved, the user will be prompted to "Restart File" in `Foo.lean` to pick up changes.)
+
+To check a change before it is saved, compile a scratch copy: `$AC read F > /tmp/x/f` (keeping the module path layout if imports matter).
+
+Before trusting a build, confirm that the disk has caught up: `diff <($AC read F) F` should print nothing for each file you edited.
+
+If a user may have a file open, don't "help" by syncing to disk; instead, ask the user to save or save all.
+Files that change on disk underneath a modified editor buffer are reported by VS Code as a save conflict.
+
+The `sync` operation exists as a backup that lets you write a file back to disk.
+The tool will make a best effort to refuse sync operations when the disk has changed since the collaboration server's version was last in step with it; this prevents overwriting something like a `git checkout`.
+The `--force` option overrides this; only use the `--force` option when the user explicitly asks for it.
+
+### Staying online
+
+Without a presence, `edit` connects as `WB_COLLAB_NAME` only for the second or two an edit takes, so you never show up under "Online users" in the Workbench panel. To be visible as a collaborator for the whole session:
+
+ - Run `$AC presence start` before your first edit.
+   This starts a background process that keeps `WB_COLLAB_NAME` online; if one is already running, it only resets the idle timer.
+ - While it runs, `edit` moves the presence's cursor instead of connecting a second cursor.
+   The cursor **stays on your last edit**, so the user can see where you were working.
+ - `$AC presence clear` removes the cursor entirely.
+ - `$AC presence collapse` turns the cursor from a highlighted region to a zero-width cursor at the end of that region.
+ - Run `$AC presence stop` when you finish your task or the session ends, so you don't appear online after leaving.
+   Your presence will go offline after `WB_COLLAB_PRESENCE_IDLE_MIN` minutes with no activity (default 30).
+
+### Edit format
+
+Send edits on stdin as search/replace blocks, through a heredoc with a **quoted** terminator so the
+shell passes everything through literally:
+
+```sh
+$AC edit Main.lean <<'AC_END'
+<<<<<<< SEARCH
+theorem foo : 1 + 1 = 2 := by
+  sorry
+=======
+theorem foo : 1 + 1 = 2 := by
+  rfl
+>>>>>>> REPLACE
+
+<<<<<<< SEARCH
+/-- Sums $`a \times b`. -/
+=======
+/-- Multiplies: $`a \times b`. -/
+>>>>>>> REPLACE
+AC_END
+```
+
+Nothing is escaped or interpreted: backslashes, quotes, `$`, and backticks arrive exactly as written.
+
+The rules:
+ - **Markers** are whole lines: `<<<<<<< SEARCH`, `=======`, `>>>>>>> REPLACE`. 
+   Only blank lines may appear between blocks.
+ - **Search text** must occur **exactly once** in the current text when its block's turn comes.
+   Blocks apply in order, like a sequence of find-and-replace calls.
+   If any block fails, **none** are applied.
+   Copy search text from `$AC read`, not from `cat` or your file tools, which show the disk copy and may be stale.
+ - **Newlines:** a side's text is the lines between its markers, *without* the newline ending its last line.
+   So replacing a whole line with an empty REPLACE leaves an empty line behind.
+   To remove lines completely, include a neighboring line in both SEARCH and REPLACE.
+ - **The heredoc terminator** (`AC_END` above) must not appear as a line of the text, and the quotes around it (`<<'AC_END'`) are essential.
+ - **Text that contains a marker line**, such as an unresolved git conflict, can't be expressed as a block; the tool rejects it rather than guessing.
+   Use JSON for that case: `{"edits": [{"old": "...", "new": "..."}]}` on stdin.
+   Generate the JSON with a serializer (Python, Node, jq), never by hand: an unescaped `\t` or `\n`, as in TeX, silently becomes a tab or newline.
+
+## Caveats
+ - **Avoid renaming or deleting `tracked` files**.
+   The file is still tracked under its old path.
+   The `agent-collab.mjs` attempts to deal with this: `edit` errors and `write` recreates the file with the new text both on the collab-server and on disk.
+ - **Check that a file is not `tracked` before creating it**.
+   Recreating a previously tracked file with other tools brings the old collab content back when it's opened, replacing the new content on disk.
+ - **Empty files:** a `tracked` file with no content reports `not-tracked`, so changes to it go to disk.
+   This is harmless unless the user is actively editing it.
+
+## The user perspective
+
+People *using* Lean Workbench generally don't know what the collaboration server is, or that it's called the collab server.
+They're just using Visual Studio Code, and perceive the part of the collab-server state that corresponds to open buffers.
+
+Refer to the state held by the server as "unsaved state" or, if necessary, "collaborative editing state," not "collab-server state" or "collaboration state."
+Do not draw attention to this nonstandard editing paradigm when that is not necessary.
