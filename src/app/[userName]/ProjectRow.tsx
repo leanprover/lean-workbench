@@ -118,10 +118,12 @@ export function ProjectRow({
                     if (
                       isPublic &&
                       !confirm(
-                        `Revoke public access to "${projectId}"? (Users who are currently accessing the project may retain access until they disconnect.)`,
+                        `Revoke public access to "${name}"? (Users who are currently accessing the project may retain access until they disconnect.)`,
                       )
-                    )
-                      startTransition(() => visibilityAction({ projectId, isPublic: !isPublic }))
+                    ) {
+                      return
+                    }
+                    startTransition(() => visibilityAction({ projectId, isPublic: !isPublic }))
                   }}
                   isDisabled={actionPending}
                 >
