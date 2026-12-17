@@ -50,17 +50,25 @@ export function submitAction<S extends z.ZodType, T = void>(
   }
 }
 
-export function canAccessProject(user: { id: string }, project: { userId: string; isPublic: boolean }): boolean {
-  const cfg = getConfig()
-  const isOwner = user.id === project.userId
-  return isOwner || (!!cfg.isPublicProjectSharingEnabled && project.isPublic)
+/** The project fields {@link canAccessProject} needs, as a Prisma `select`. */
+export const projectAccessSelect = { userId: true, isPublic: true, shares: { select: { userId: true } } } as const
+
+type ProjectAccess = { userId: string; isPublic: boolean; shares: { userId: string }[] }
+
+/** Whether {@link user} may open, read and edit {@link project}:
+ * the owner always may; others only while sharing is enabled on this server,
+ * and only if the project is public or shared with them. */
+export function canAccessProject(user: { id: string }, project: ProjectAccess): boolean {
+  if (user.id === project.userId) return true
+  if (!getConfig().isPublicProjectSharingEnabled) return false
+  return project.isPublic || project.shares.some(share => share.userId === user.id)
 }
 
 /** Check that a perspective is associated with a user, and that the user can access the project with that perspective */
 export async function isPerspectiveValidForUser(userId: string, perspectiveId: string) {
   const perspective = await getDb().projectPerspective.findUnique({
     where: { id: perspectiveId },
-    select: { viewerId: true, project: { select: { userId: true, isPublic: true } } },
+    select: { viewerId: true, project: { select: projectAccessSelect } },
   })
   return perspective?.viewerId === userId && canAccessProject({ id: userId }, perspective.project)
 }
@@ -81,7 +89,10 @@ export async function getProjectForViewer(
   const owner = await db.user.findUnique({ where: { name: ownerName } })
   if (!owner) return null
 
-  const project = await db.project.findUnique({ where: { userId_name: { userId: owner.id, name: projectName } } })
+  const project = await db.project.findUnique({
+    where: { userId_name: { userId: owner.id, name: projectName } },
+    include: { shares: projectAccessSelect.shares },
+  })
   if (!project) return null
 
   if (canAccessProject(sessionUser, project)) return { owner, project }

@@ -10,13 +10,15 @@ import { MenuLinkItem } from '@/app/components/MenuLinkItem'
 import { useServerAction } from '@/lib/client/util'
 import { useConfigCtx } from '@/lib/contexts'
 
-import { deleteProject, renameProject, toggleVisibility } from './actions'
+import { deleteProject, renameProject } from './actions'
 import { ShowProjectDates } from './ShowProjectDates'
 
 interface ProjectRowProps {
   projectId: string
   name: string
   isPublic: boolean
+  /** How many individual users the project is shared with. */
+  shareCount: number
   username: string
   /** Whether the project declares a publish manifest; if not, it has no publish page to link to. */
   canPublish: boolean
@@ -28,6 +30,7 @@ export function ProjectRow({
   projectId,
   name,
   isPublic,
+  shareCount,
   username,
   canPublish,
   createdAt,
@@ -43,10 +46,6 @@ export function ProjectRow({
   })
 
   const [deleteError, deleteAction, deletePending] = useServerAction(deleteProject, () => router.refresh())
-
-  const [visibilityError, visibilityAction, visibilityPending] = useServerAction(toggleVisibility, () =>
-    router.refresh(),
-  )
 
   if (renaming) {
     return (
@@ -79,12 +78,12 @@ export function ProjectRow({
     )
   }
 
-  const actionPending = deletePending || visibilityPending
-  const error = deleteError ?? visibilityError
-
-  const projectSharingDescription = cfg.isPublicProjectSharingEnabled
-    ? 'Project is publicly editable by any logged-in user'
-    : 'Project is set to public, though all project sharing is currently disabled'
+  const sharingDisabledNote = cfg.isPublicProjectSharingEnabled
+    ? ''
+    : ', though all project sharing is currently disabled'
+  const publicDescription = `Project is editable by any logged-in user${sharingDisabledNote}`
+  const sharedDescription = `Project is shared with ${shareCount} ${shareCount === 1 ? 'user' : 'users'}${sharingDisabledNote}`
+  const sharePath = `/${username}/${encodeURIComponent(name)}/share` as const
 
   return (
     <>
@@ -94,13 +93,16 @@ export function ProjectRow({
           {isPublic && (
             <>
               {' '}
-              <span
-                role='img'
-                aria-label={projectSharingDescription}
-                title={projectSharingDescription}
-                style={{ cursor: 'default' }}
-              >
+              <span role='img' aria-label={publicDescription} title={publicDescription} style={{ cursor: 'default' }}>
                 🌐
+              </span>
+            </>
+          )}
+          {shareCount > 0 && (
+            <>
+              {' '}
+              <span role='img' aria-label={sharedDescription} title={sharedDescription} style={{ cursor: 'default' }}>
+                👥
               </span>
             </>
           )}
@@ -112,26 +114,13 @@ export function ProjectRow({
           <Button style={{ padding: 5, fontSize: 20 }}>⚙️</Button>
           <Popover className='dropdown-popover' placement='end top' offset={4}>
             <Menu>
-              {(cfg.isPublicProjectSharingEnabled || isPublic) && (
-                <MenuItem
-                  onAction={() => {
-                    if (
-                      isPublic &&
-                      !confirm(
-                        `Revoke public access to "${projectId}"? (Users who are currently accessing the project may retain access until they disconnect.)`,
-                      )
-                    )
-                      startTransition(() => visibilityAction({ projectId, isPublic: !isPublic }))
-                  }}
-                  isDisabled={actionPending}
-                >
-                  {isPublic ? 'Make private' : 'Make public'}
-                </MenuItem>
+              {(cfg.isPublicProjectSharingEnabled || isPublic || shareCount > 0) && (
+                <MenuLinkItem href={sharePath}>Sharing</MenuLinkItem>
               )}
               {canPublish && (
                 <MenuLinkItem href={`/${username}/${encodeURIComponent(name)}/publish`}>Publish</MenuLinkItem>
               )}
-              <MenuItem onAction={() => setRenaming(true)} isDisabled={actionPending}>
+              <MenuItem onAction={() => setRenaming(true)} isDisabled={deletePending}>
                 Rename
               </MenuItem>
               <MenuItem href={`/${username}/${encodeURIComponent(name)}/download`}>Download</MenuItem>
@@ -140,7 +129,7 @@ export function ProjectRow({
                   if (!confirm(`Delete project "${name}"? Project files will be kept.`)) return
                   startTransition(() => deleteAction({ projectId }))
                 }}
-                isDisabled={actionPending}
+                isDisabled={deletePending}
               >
                 Delete
               </MenuItem>
@@ -148,7 +137,7 @@ export function ProjectRow({
           </Popover>
         </MenuTrigger>
       </div>
-      {error && <div style={{ color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {deleteError && <div style={{ color: '#dc2626', fontSize: 13 }}>{deleteError}</div>}
     </>
   )
 }

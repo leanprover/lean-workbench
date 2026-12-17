@@ -20,7 +20,7 @@ export async function PublicProfile({ viewer, user }: PublicProfileProps) {
     ? [] // Show nothing if project sharing is not enabled
     : (
         await db.project.findMany({
-          where: { userId: user.id, isPublic: true },
+          where: { userId: user.id, OR: [{ isPublic: true }, { shares: { some: { userId: viewer.id } } }] },
           select: {
             id: true,
             name: true,
@@ -55,7 +55,7 @@ export async function PublicProfile({ viewer, user }: PublicProfileProps) {
 
       {projects.length > 0 && (
         <>
-          <h2>Public projects</h2>
+          <h2>Projects</h2>
           <ul className='action-list'>
             {projects.map(p => (
               <li key={p.id}>

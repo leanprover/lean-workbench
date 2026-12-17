@@ -37,8 +37,9 @@ model User {
   displayName  String?
   isAdmin      Boolean              @default(false)
   /// Projects owned by this user.
-  /// TODO: The user may also have read/write access to other users' projects.
   projects     Project[]
+  /// Other users' projects this user has been granted access to.
+  shares       ProjectShare[]
   perspectives ProjectPerspective[]
 
   @@map("user")
@@ -115,7 +116,10 @@ model Project {
   updatedAt    DateTime             @default(now()) @updatedAt
   /// Which template the project was created from.
   template     String
+  /// Whether every logged-in user may access the project.
   isPublic     Boolean              @default(false)
+  /// Individual users (other than the owner) who may access the project.
+  shares       ProjectShare[]
   packageSets  ProjectPackageSet[]
   /// Artifacts built from this project and served from the publish origin.
   publications Publication[]
@@ -142,6 +146,19 @@ model Publication {
   /// so a publication's durable URL never changes.
   @@unique([projectId, kind])
   @@map("publication")
+}
+
+/// Grants one user access to a project they do not own.
+model ProjectShare {
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@id([projectId, userId])
+  @@index([userId])
+  @@map("project_share")
 }
 
 /// Package set pulled in by a given project.
