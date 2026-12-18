@@ -2,7 +2,7 @@ import { vscSocketPath } from '@leanprover/workbench-shared/node'
 import { forbidden } from 'next/navigation'
 
 import { getDb } from '@/lib/server/db'
-import { canAccessProject } from '@/lib/server/util'
+import { canAccessProject, projectAccessSelect } from '@/lib/server/util'
 import { getValidatedCredentialCookies } from '@/lib/server/vscAuth'
 
 /** Queried by Nginx to ensure the sending user can access the given editor session.
@@ -16,7 +16,7 @@ export async function GET(req: Request) {
     where: { id: perspectiveId },
     select: {
       viewer: { select: { id: true } },
-      project: { select: { userId: true, isPublic: true } },
+      project: { select: projectAccessSelect },
     },
   })
   if (!perspective) forbidden() // Project (or perspective) was deleted or bogus
