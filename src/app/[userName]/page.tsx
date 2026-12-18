@@ -50,6 +50,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
             id: true,
             name: true,
             isPublic: true,
+            _count: { select: { shares: true } },
             createdAt: true,
             perspectives: { where: { viewerId: user.id }, select: { lastAccessed: true } },
           },
@@ -87,12 +88,13 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
             <p className='empty'>No projects yet.{templates.length > 0 && ' Create one below.'}</p>
           )}
           <ul className='action-list'>
-            {userProjects.map(({ id, name, isPublic, canPublish, createdAt, perspectives }) => (
+            {userProjects.map(({ id, name, isPublic, _count, canPublish, createdAt, perspectives }) => (
               <li key={id}>
                 <ProjectRow
                   projectId={id}
                   name={name}
                   isPublic={isPublic}
+                  isShared={_count.shares > 0}
                   username={user.name}
                   canPublish={canPublish}
                   createdAt={createdAt}
