@@ -33,8 +33,6 @@ async function ensureMachineSettings(serverDataDir: string): Promise<void> {
           'files.saveConflictResolution': 'overwriteFileOnDisk',
           // Auto-save on every keystroke interferes with collaborative editing state.
           'files.autoSave': 'off',
-          // We run code-server with --disable-proxy, so accessing forwarded ports just 403s
-          'remote.autoForwardPorts': false,
         },
         null,
         2,

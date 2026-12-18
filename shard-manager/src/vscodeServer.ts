@@ -200,9 +200,6 @@ export class VscodeServerHandle implements AsyncDisposable {
           '--reconnection-grace-time', '240',
           // Shutdown code-server if there hasn't been an active connection after a predetermined amount of time (by default, it will never close).
           '--idle-timeout-seconds', '300',
-          // Disable proxy routes to forwarded ports
-          // https://coder.com/docs/code-server/FAQ#how-do-i-disable-the-proxy
-          '--disable-proxy',
           // Open in the `sandboxProjectDir`, even if that's different from the last opened directory
           '--ignore-last-opened',
           // Don't create or read options from ~/.config/code-server/config.yaml
