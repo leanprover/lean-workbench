@@ -77,18 +77,11 @@ export async function buildProjectMount(
     throw new Error(`Could not open project directory '${projectDir}': ${errorStr(err)}`)
   }
 
+  console.log(`[pkg] building project mount for ${owner.name}/${project.name}`)
   const lowerDirs: string[] = []
   for (const packageSet of packageSets) {
-    const pkgSetDir = path.join(getPackageSetsDir(), packageSet)
-    const packagesFile = path.join(pkgSetDir, 'packages.txt')
-    let packages: string[]
-    try {
-      packages = (await fs.readFile(packagesFile, 'utf-8')).split('\n').filter(Boolean)
-    } catch {
-      console.error(`[buildProjectMount] Failed to read ${packagesFile}`)
-      continue
-    }
-    for (const pkg of packages) lowerDirs.push(path.join(pkgSetDir, pkg))
+    console.log(`[pkg] pushing ${path.join(getPackageSetsDir(), packageSet, 'data')}`)
+    lowerDirs.push(path.join(getPackageSetsDir(), packageSet, 'data'))
   }
 
   const sandboxProjectDir = bwrapProjectDir(project.name)
