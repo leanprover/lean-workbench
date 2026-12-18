@@ -16,7 +16,6 @@ import { forbidden } from 'next/navigation'
 import z from 'zod'
 
 import { requireAuth } from '@/lib/server/auth'
-import { getConfig } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
 import { readTemplateMetadata } from '@/lib/server/projectTemplate'
 import { deletePublications } from '@/lib/server/publish'
@@ -143,30 +142,6 @@ export const deleteProject = serverAction(zDeleteProject, async ({ projectId }) 
 
   await deletePublications({ projectId: project.id })
   await getDb().project.delete({ where: { id: project.id } })
-
-  return { ok: undefined }
-})
-
-const zToggleVisibility = z.object({
-  projectId: zProjectId,
-  isPublic: z.boolean(),
-})
-
-export const toggleVisibility = serverAction(zToggleVisibility, async ({ projectId, isPublic }) => {
-  const owned = await requireUserOwnsProjectById(projectId)
-  if ('error' in owned) return owned
-
-  // only reject private -> public if project sharing is disabled
-  if (isPublic && !getConfig().isPublicProjectSharingEnabled) {
-    return { error: 'projects cannot be made public, project sharing is disabled' }
-  }
-
-  const project = owned.ok
-
-  await getDb().project.update({
-    where: { id: project.id },
-    data: { isPublic },
-  })
 
   return { ok: undefined }
 })

@@ -10,7 +10,7 @@ import { MenuLinkItem } from '@/app/components/MenuLinkItem'
 import { useServerAction } from '@/lib/client/util'
 import { useConfigCtx } from '@/lib/contexts'
 
-import { deleteProject, renameProject, toggleVisibility } from './actions'
+import { deleteProject, renameProject } from './actions'
 import { ShowProjectDates } from './ShowProjectDates'
 
 interface ProjectRowProps {
@@ -46,10 +46,6 @@ export function ProjectRow({
 
   const [deleteError, deleteAction, deletePending] = useServerAction(deleteProject, () => router.refresh())
 
-  const [visibilityError, visibilityAction, visibilityPending] = useServerAction(toggleVisibility, () =>
-    router.refresh(),
-  )
-
   if (renaming) {
     return (
       <form action={renameAction} style={{ display: 'contents' }}>
@@ -80,9 +76,6 @@ export function ProjectRow({
       </form>
     )
   }
-
-  const actionPending = deletePending || visibilityPending
-  const error = deleteError ?? visibilityError
 
   const sharingDisabledNote = cfg.isPublicProjectSharingEnabled
     ? ''
@@ -119,30 +112,13 @@ export function ProjectRow({
           <Button style={{ padding: 5, fontSize: 20 }}>⚙️</Button>
           <Popover className='dropdown-popover' placement='end top' offset={4}>
             <Menu>
-              {(cfg.isPublicProjectSharingEnabled || isPublic) && (
-                <MenuItem
-                  onAction={() => {
-                    if (
-                      isPublic &&
-                      !confirm(
-                        `Revoke public access to "${name}"? (Users who are currently accessing the project may retain access until they disconnect.)`,
-                      )
-                    )
-                      return
-                    startTransition(() => visibilityAction({ projectId, isPublic: !isPublic }))
-                  }}
-                  isDisabled={actionPending}
-                >
-                  {isPublic ? 'Make private' : 'Make public'}
-                </MenuItem>
-              )}
-              {(cfg.isPublicProjectSharingEnabled || isShared) && (
+              {(cfg.isPublicProjectSharingEnabled || isPublic || isShared) && (
                 <MenuLinkItem href={`/${username}/${encodeURIComponent(name)}/share`}>Sharing</MenuLinkItem>
               )}
               {canPublish && (
                 <MenuLinkItem href={`/${username}/${encodeURIComponent(name)}/publish`}>Publish</MenuLinkItem>
               )}
-              <MenuItem onAction={() => setRenaming(true)} isDisabled={actionPending}>
+              <MenuItem onAction={() => setRenaming(true)} isDisabled={deletePending}>
                 Rename
               </MenuItem>
               <MenuItem href={`/${username}/${encodeURIComponent(name)}/download`}>Download</MenuItem>
@@ -151,7 +127,7 @@ export function ProjectRow({
                   if (!confirm(`Delete project "${name}"? Project files will be kept.`)) return
                   startTransition(() => deleteAction({ projectId }))
                 }}
-                isDisabled={actionPending}
+                isDisabled={deletePending}
               >
                 Delete
               </MenuItem>
@@ -159,7 +135,7 @@ export function ProjectRow({
           </Popover>
         </MenuTrigger>
       </div>
-      {error && <div style={{ color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {deleteError && <div style={{ color: '#dc2626', fontSize: 13 }}>{deleteError}</div>}
     </>
   )
 }

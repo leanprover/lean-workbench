@@ -35,7 +35,6 @@ export default async function SharePage({ params: params_ }: { params: Promise<P
   return (
     <>
       <h1>Share {project.name}</h1>
-      <p>These users can open and edit this project.</p>
       {!sharingEnabled && (
         <ErrorBox>
           Project sharing is disabled on this server. Until an administrator enables it, nobody but the owner can access
@@ -45,6 +44,7 @@ export default async function SharePage({ params: params_ }: { params: Promise<P
       <ShareControls
         userName={owner.name}
         projectName={project.name}
+        isPublic={project.isPublic}
         sharingEnabled={sharingEnabled}
         collaborators={shares.map(s => s.user)}
       />

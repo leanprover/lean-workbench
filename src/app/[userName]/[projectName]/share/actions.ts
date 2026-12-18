@@ -12,12 +12,25 @@ const zShareTarget = z.object({
   projectName: zProjectName,
 })
 
+const sharingDisabledError = 'Project sharing is disabled on this server.'
+
+/** Make the project accessible to every logged-in user, or only to its owner and the users it is shared with. */
+export const setVisibility = serverAction(
+  zShareTarget.extend({ isPublic: z.boolean() }),
+  async ({ userName, projectName, isPublic }) => {
+    const { project } = await requireProjectOwner(userName, projectName)
+    if (isPublic && !getConfig().isPublicProjectSharingEnabled) return { error: sharingDisabledError }
+    await getDb().project.update({ where: { id: project.id }, data: { isPublic } })
+    return { ok: undefined }
+  },
+)
+
 /** Share the project with one user, named by username. */
 export const shareWithUser = submitAction(
   zShareTarget.extend({ targetUserName: zUserName }),
   async ({ userName, projectName, targetUserName }) => {
     const { owner, project } = await requireProjectOwner(userName, projectName)
-    if (!getConfig().isPublicProjectSharingEnabled) return { error: 'Project sharing is disabled on this server.' }
+    if (!getConfig().isPublicProjectSharingEnabled) return { error: sharingDisabledError }
 
     const db = getDb()
     const target = await db.user.findUnique({ where: { name: targetUserName } })
