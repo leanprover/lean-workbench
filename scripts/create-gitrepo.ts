@@ -149,8 +149,7 @@ export const steps: SCRIPT_STEPS = [
       ])
 
       const metadata = await readJson(path.join(buildDir, 'metadata.json'), z.object({ name: z.string() }))
-      if (!metadata.success)
-        throw new Error(metadata.error instanceof Error ? metadata.error.message : String(metadata.error))
+      if (!metadata.success) throw metadata.error
       await fs.writeFile(
         path.join(templateDir, 'metadata.json'),
         JSON.stringify({

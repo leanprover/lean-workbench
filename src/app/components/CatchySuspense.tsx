@@ -1,5 +1,6 @@
 'use client'
 
+import { errorStr } from '@leanprover/workbench-shared'
 import { catchError, type ErrorInfo } from 'next/error'
 import { type ReactNode, Suspense } from 'react'
 import z from 'zod'
@@ -24,7 +25,7 @@ function ErrorFallback(props: { fallback?: ReactNode | ((err: unknown) => ReactN
         )
     } catch {
       // Presumably a client-side error, parse more like a usual caught exception
-      displayedError = error instanceof Error ? error.message : String(error)
+      displayedError = errorStr(error)
     }
   }
 

@@ -1,6 +1,6 @@
 import { HocuspocusProvider } from '@hocuspocus/provider'
 import { YTEXT_KEY } from '@leanprover/workbench-collab-server'
-import { type WorkspaceMetadata } from '@leanprover/workbench-shared'
+import { unknownAsError, type WorkspaceMetadata } from '@leanprover/workbench-shared'
 import vs from 'vscode'
 import * as Y from 'yjs'
 
@@ -213,7 +213,7 @@ export class YTextBinding implements vs.Disposable {
    * (but not w.r.t. other `async` operations). */
   private enqueueTransaction(work: () => Promise<void>): void {
     this.mutex = this.mutex.then(work).catch((e: unknown) => {
-      this.log.error(e instanceof Error ? e : new Error(String(e)))
+      this.log.error(unknownAsError(e))
     })
   }
 

@@ -1,5 +1,7 @@
 'use client'
 
+import { errorStr } from '@leanprover/workbench-shared'
+
 interface ErrorBoundaryProps {
   error: Error & { digest?: string }
 }
@@ -13,7 +15,7 @@ export default function GlobalError({ error }: ErrorBoundaryProps) {
     <html lang='en'>
       <body>
         <h1>Something went wrong!</h1>
-        {!error.digest && <p>An unexpected error occurred: {error.message}</p>}
+        {!error.digest && <p>An unexpected error occurred: {errorStr(error)}</p>}
         {error.digest && <p>(Error code {error.digest})</p>}
         <p>Contact your administrator if you continue to see this message.</p>
       </body>

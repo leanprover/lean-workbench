@@ -3,7 +3,7 @@ import 'server-only'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { describeValue, LAKE_TARGET_RE } from '@leanprover/workbench-shared'
+import { describeValue, errorStr, LAKE_TARGET_RE } from '@leanprover/workbench-shared'
 import { parse as parseToml } from 'smol-toml'
 import z from 'zod'
 
@@ -168,7 +168,7 @@ export async function detectViews(projectDir: string): Promise<PublishManifest> 
   try {
     manifest = parseToml(file.text)
   } catch (e) {
-    return { type: 'invalid', error: `${PUBLISH_MANIFEST_FILE} is not valid TOML: ${String(e)}` }
+    return { type: 'invalid', error: `${PUBLISH_MANIFEST_FILE} is not valid TOML: ${errorStr(e)}` }
   }
 
   return {

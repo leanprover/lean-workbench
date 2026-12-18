@@ -1,9 +1,10 @@
 import 'client-only'
 
+import { unknownAsError } from '@leanprover/workbench-shared'
 import { useActionState, useState } from 'react'
 import useSWR, { type Key, type SWRConfiguration, type SWRResponse } from 'swr'
 
-import { type ActionResponse, unknownAsError } from '@/lib/util'
+import { type ActionResponse } from '@/lib/util'
 
 /**
  * Adapts a server function that returns an `ActionResponse`
