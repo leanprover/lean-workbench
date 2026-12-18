@@ -774,6 +774,19 @@ main.login {
 ul.action-list.share-list .actions button {
   width: 5rem;
 }
+.user-options [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8rem;
+  cursor: default;
+}
+.user-options [role='option'][data-focused] {
+  background: rgba(56, 110, 224, 0.08);
+  color: #386ee0;
+  outline: none;
+}
 
 /* === Publish Page === */
 .publish-card {
