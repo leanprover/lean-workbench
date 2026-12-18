@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    /* Support the use of type stripping in Node */
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true
+  },
+  "extends": "../tsconfig.json",
+  "include": ["src/**/*.ts"]
+}

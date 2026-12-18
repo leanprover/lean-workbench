@@ -1,0 +1,25 @@
+{
+  "name": "@leanprover/workbench-agent-collab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tsc": "tsc",
+    "dist": "rollup --config rollup.config.mjs"
+  },
+  "dependencies": {
+    "@hocuspocus/provider": "^4.0.0",
+    "@leanprover/workbench-collab-server": "*",
+    "@leanprover/workbench-shared": "*",
+    "@trpc/client": "^11.29.12",
+    "minimatch": "^11.0.10",
+    "ws": "^8.23",
+    "yjs": "^13.6.31",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^29.1.2",
+    "@rollup/plugin-node-resolve": "^16.1.0",
+    "rollup": "^5.0.3"
+  }
+}
