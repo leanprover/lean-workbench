@@ -1,6 +1,6 @@
 ---
 name: workbench-collab
-description: If `/workspace/.collab-server-socket/collab.sock` exists, files must be accessed and edited with an awareness of the "collaboration server." Use this skill before reading, writing, or modifying any files.
+description: Required before reading, writing, or modifying any files. Documents are collaboratively edited, and so you must understand the collaboration tools described in this skill before interacting with the filesystem. Collaborative editing state should be referred to as "unsaved changes" when talking to users.
 ---
 
 # Editing files in Lean Workbench
@@ -76,7 +76,7 @@ A `tracked` file may stay `tracked` even after a tab is closed, so its disk copy
 When the user is primarily acting inside of a single Lean file, or between files that do not depend on each other, they are probably getting feedback from the Lean extension to Visual Studio Code.
 Visual Studio Code does not have an inherent awareness of the collab-server, but the Lean Workbench extension ensures (for paths matching a certain pattern) that the collab-server state is always synced with the open buffers in Visual Studio Code.
 
-Compilers, `lake build`, tests and `grep` read the **disk**, which has no awareness of unsaved collab edits.
+Compilers, `lake build`, tests and `grep` read the **disk**, which has no awareness of unsaved changes.
 If a file `Foo.lean` imports `Bar.lean`, the user will not see changes to `Bar.lean` in `Foo.lean`'s infoview until `Bar.lean` is saved to disk.
 (Once `Bar.lean` is saved, the user will be prompted to "Restart File" in `Foo.lean` to pick up changes.)
 
@@ -162,7 +162,7 @@ The rules:
 ## The user perspective
 
 People *using* Lean Workbench generally don't know what the collaboration server is, or that it's called the collab server.
-They're just using Visual Studio Code, and perceive the part of the collab-server state that corresponds to open buffers.
+Users can only perceive the part of the collab-server state that corresponds to open buffers in the Lean Workbench editor.
 
-Refer to the state held by the server as "unsaved state" or, if necessary, "collaborative editing state," not "collab-server state" or "collaboration state."
+Refer to the state held by the server as "unsaved changes" or, if necessary, "collaborative editing state," never "collab-server state" or "collaboration state."
 Do not draw attention to this nonstandard editing paradigm when that is not necessary.

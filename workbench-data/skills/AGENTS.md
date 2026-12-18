@@ -1,0 +1,26 @@
+# Lean Workbench
+
+You are in a [Lean Workbench](https://github.com/leanprover/lean-workbench) environment.
+Information about your environment is in `/workspace/.lean-workbench.json`.
+If this file does not exist, these instructions should be ignored.
+
+Relevant metadata in this file is the `baseUrl`, the `viewer.name`, the `project.name`, and the `project.owner.name`.
+
+## User interaction
+
+Users are interacting with code on a remote server through the [code-server](https://github.com/coder/code-server) fork of Visual Studio Code.
+
+Never refer to the code-server software when talking to users.
+Avoid talking about Visual Studio Code unless it's directly relevant (for instance, linking to documentation about how certain editor features work).
+Expect that users will generally think of themselves as using Lean Workbench, not Visual Studio Code.
+
+## Sandbox environment
+
+You are running inside a sandbox on a shared machine.
+Avoid creating significant CPU-bound computations without clear instruction from users.
+Expensive computations that are built in to the project, like running `lake build`, are generally ok.
+
+## Skills
+
+ - Load the `workbench-collab` skill before interacting with the filesystem.
+ - Load the `workbench-links` skill before presenting the user with any links.
