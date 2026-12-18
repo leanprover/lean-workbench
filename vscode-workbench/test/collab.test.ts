@@ -148,6 +148,7 @@ suite('Collaborative editing', () => {
       extensions: [
         trpcExtension(collabRouter, COLLAB_TRPC_ROUTE, {
           openDocument: () => {},
+          documentExists: () => true,
         }),
       ],
     })
