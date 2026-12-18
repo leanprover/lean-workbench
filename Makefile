@@ -26,7 +26,11 @@ vscode-workbench.vsix: $(shell find vscode-workbench/src -type f) $(shell find v
 collab-server/dist/server.js: $(shell find collab-server/src -type f) collab-server/esbuild.mjs collab-server/package.json collab-server/tsconfig.json package.json package-lock.json
 	npm --workspace collab-server run build
 
-container: vscode-workbench.vsix collab-server/dist/server.js
+AGENT_COLLAB = workbench-data/skills/workbench-collab/scripts/agent-collab.mjs
+$(AGENT_COLLAB): $(shell find agent-collab/src -type f) agent-collab/rollup.config.mjs agent-collab/package.json collab-server/src/index.ts shared/shared.ts package.json package-lock.json
+	npm --workspace agent-collab run dist
+
+container: vscode-workbench.vsix collab-server/dist/server.js $(AGENT_COLLAB)
 	docker build $(DOCKER_BUILD_FLAGS) $(DOCKER_BUILD_ULIMIT) \
 		--build-arg "WORKBENCH_COMMIT=$$(git rev-parse HEAD 2>/dev/null )" \
 		--build-arg "WORKBENCH_VERSION=$$(git describe --tags --always --dirty 2>/dev/null )" \
