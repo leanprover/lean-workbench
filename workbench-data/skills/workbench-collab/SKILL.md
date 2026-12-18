@@ -36,7 +36,7 @@ The agent-collab tool will ensure that edits go directly to disk when they fall 
 
 `agent-collab.mjs` is a self-contained Node script that can be invoked on the command line. (It works with the Node ≥ 24 installed on this system at `/usr/bin/node`.) The tool always resolves relative paths against the project root `/workspace/<project>`, not against the current directory.
 
-Each command you run starts in a fresh shell, so nothing set in one command carries over: write out the path to `agent-collab.mjs`, or define `AC` in the same command that uses it), and give your name when you start the presence.
+Each command you run starts in a fresh shell, so nothing set in one command carries over: write out the path to `agent-collab.mjs`, or define `AC` in the same command that uses it, and give your name when you start the presence.
 
 ```sh
 AC="node /path/to/workbench-collab/scripts/agent-collab.mjs"
@@ -81,7 +81,7 @@ Compilers, `lake build`, tests and `grep` read the **disk**, which has no awaren
 If a file `Foo.lean` imports `Bar.lean`, the user will not see changes to `Bar.lean` in `Foo.lean`'s infoview until `Bar.lean` is saved to disk.
 (Once `Bar.lean` is saved, the user will be prompted to "Restart File" in `Foo.lean` to pick up changes.)
 
-To check a change without saving it, compile a scratch copy: `$AC read F > /tmp/x/f` (keeping the module path layout if imports matter).
+To check a change, `sync` the file and build.
 
 ### Saving
 
@@ -100,19 +100,15 @@ Save freely, as any collaborator would, rather than asking the user to save:
 ### Staying online
 
 Your first `edit` or `write` puts you online under "Online users" in the Workbench panel.
-A cursor is present on the last you changed.
-
+A cursor is present on the last text you changed.
 A background process, your *presence*, keeps you appearing online.
-
-, `edit` connects as `WB_COLLAB_NAME` only for the second or two an edit takes, so you never show up under "Online users" in 
-To be visible as a collaborator for the whole session:
 
  - Before your first edit, start your presence with your name: `WB_COLLAB_NAME=Claude $AC presence start` (use your agent name).
  - The cursor **stays on your last edit**, so the user can see where you were working.
    After 20 seconds, the highlight on the changed text collapses to a zero-width cursor.
  - `$AC presence collapse` collapses the cursor right away.
  - `$AC presence clear` removes the cursor entirely, without removing your presence.
- - Run `$AC presence stop` when you the user is done working with you, so you don't appear online after leaving.
+ - Run `$AC presence stop` when the user is done working with you, so you don't appear online after leaving.
    Otherwise your presence goes offline after `WB_COLLAB_PRESENCE_IDLE_MIN` minutes with no activity (default 30).
 
 ### Acting like a collaborator
@@ -120,7 +116,7 @@ To be visible as a collaborator for the whole session:
 Expect users to issue a series of requests, and maintain a presence throughout: a task is not a single turn, it is more like a session.
 
 When modifying files that are tracked in the collaborative state, present incremental work to your collaborators as soon as it is ready.
-Work that is not finalized should be moved into collaborative state as soon as it is practical: if you know you're going to move a function around and then prove something about it, perform the move first.
+Make your changes in the user's files as you go, rather than drafting in a scratch file and copying the result in at the end, so the user can follow along and step in.
 
 ### Edit format
 
