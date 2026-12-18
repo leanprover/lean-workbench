@@ -22,14 +22,15 @@ Edits and new text are read from standard input unless `--file` is given.
 Exit codes: 0 ok, 1 error, 2 usage error or malformed input.
 
 Environment:
-  WB_COLLAB_NAME                    name shown on the cursor (default: Agent)
+  WB_COLLAB_NAME                    name shown on the cursor (default: Agent); without it,
+                                    a running presence keeps the name it has
   WB_COLLAB_PRESENCE_IDLE_MIN       minutes without activity before the presence goes offline (default: 30)
+  WB_COLLAB_HIGHLIGHT_SEC           seconds an edit stays highlighted before only the cursor remains (default: 20)
   WB_COLLAB_TEST_OPEN_DURING_WRITE  if 1, disk writes first create the file's collaborative document,
                                     as an editor opening it would (tests only: such documents are permanent)
 */
 
 import { spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import fs from 'node:fs/promises'
 import net from 'node:net'
@@ -68,20 +69,17 @@ const AWARENESS_SELECTION_KEY = 'selection'
 const AWARENESS_CURSOR_COLORS = ['#5790FC', '#F89C20', '#E42536', '#964A8B', '#9C9CA1', '#7A21DD']
 
 const TIMEOUT_MS = 10_000
-/** Without a presence, how long the cursor stays on an edit: any shorter and nobody would see it. */
-const CURSOR_LINGER_MS = 1_500
-const USER_NAME = process.env['WB_COLLAB_NAME'] || 'Agent'
+/** Our name, if given. Commands run in fresh shells, so it may be missing even when we are online with one. */
+const NAME = process.env['WB_COLLAB_NAME'] || undefined
 const IDLE_MS = Number(process.env['WB_COLLAB_PRESENCE_IDLE_MIN'] || 30) * 60_000
+const HIGHLIGHT_MS = Number(process.env['WB_COLLAB_HIGHLIGHT_SEC'] || 20) * 1_000
 const STATE_DIR = path.join(os.tmpdir(), `agent-collab-${os.userInfo().uid}`)
-const PRESENCE_ID = sha256(USER_NAME).slice(0, 16)
-const PRESENCE_SOCK = path.join(STATE_DIR, `presence-${PRESENCE_ID}.sock`)
+// One presence per sandbox user, whatever its name, so that a command run without the name still finds it.
+const PRESENCE_SOCK = path.join(STATE_DIR, 'presence.sock')
+const PRESENCE_LOG = path.join(STATE_DIR, 'presence.log')
 
 /** Bad arguments or malformed input. Nothing was changed. */
 class UsageError extends Error {}
-
-function sha256(s: string): string {
-  return createHash('sha256').update(s).digest('hex')
-}
 
 function report(file: string, msg: string) {
   process.stderr.write(`agent-collab: ${file}: ${msg}\n`)
@@ -446,8 +444,8 @@ async function commit(provider: HocuspocusProvider, text: string): Promise<Regio
   return splicedRegion(splices)
 }
 
-/** Shows our cursor on `region` of the file: through the presence if it runs, otherwise for a moment.
- * The edit is done by now, so failing to show it only warns. */
+/** Puts our cursor on `region` of the file, starting the presence that keeps it there if none is running.
+ * The edit is done by now, so failing to show the cursor only warns. */
 async function showCursor(t: Target, provider: HocuspocusProvider, region: Region) {
   try {
     const ytext = content(provider)
@@ -460,20 +458,14 @@ async function showCursor(t: Target, provider: HocuspocusProvider, region: Regio
       active: Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(ytext, region.end, -1)),
     }
     if (await askPresence(selection)) return
-    const text = ytext.toString()
-    const awareness = await joinAwareness()
-    awareness.setAwarenessField(AWARENESS_SELECTION_KEY, {
-      filePath: t.abs,
-      selections: [{ anchor: position(text, region.start), active: position(text, region.end) }],
-    })
-    await new Promise(resolve => setTimeout(resolve, CURSOR_LINGER_MS))
-    awareness.destroy()
+    report((await startPresence()).name, 'online now, keeping the cursor on this edit; run `presence stop` when done')
+    if (!(await askPresence(selection))) throw new Error('the presence did not answer')
   } catch (e) {
     report(t.arg, `edited, but could not show the cursor: ${String(e)}`)
   }
 }
 
-async function joinAwareness(): Promise<HocuspocusProvider> {
+async function joinAwareness(name: string): Promise<HocuspocusProvider> {
   const provider = await attach(AWARENESS_DOC_NAME)
   // Pick the color least used by others, as the extension does.
   const awareness = provider.awareness!
@@ -482,7 +474,7 @@ async function joinAwareness(): Promise<HocuspocusProvider> {
     .map(([, state]) => (state[AWARENESS_USER_KEY] as { color?: string } | undefined)?.color)
   const uses = (color: string) => used.filter(c => c === color).length
   const color = AWARENESS_CURSOR_COLORS.reduce((best, c) => (uses(c) < uses(best) ? c : best))
-  provider.setAwarenessField(AWARENESS_USER_KEY, { name: USER_NAME, image: null, color })
+  provider.setAwarenessField(AWARENESS_USER_KEY, { name, image: null, color })
   return provider
 }
 
@@ -651,11 +643,13 @@ async function sync(mdata: WorkspaceMetadata, file: string) {
 
 // --- Presence ---
 
-type PresenceRequest =
+type PresenceRequest = { name?: string } & (
   | { type: 'touch' | 'status' | 'stop' | 'clear' | 'collapse' }
   | { type: 'select'; docName: string; filePath: string; anchor: unknown; active: unknown }
+)
 
-/** Sends a request to the running presence and returns its reply, or `undefined` if none is running. */
+/** Sends a request, with our name if we have one, to the running presence.
+ * Returns its reply (its name, or for `status` a description), or `undefined` if none is running. */
 async function askPresence(request: PresenceRequest): Promise<string | undefined> {
   const conn = net.createConnection(PRESENCE_SOCK)
   try {
@@ -663,36 +657,41 @@ async function askPresence(request: PresenceRequest): Promise<string | undefined
   } catch {
     return undefined
   }
-  conn.end(JSON.stringify(request))
+  conn.end(JSON.stringify({ ...request, name: NAME }))
   let reply = ''
   for await (const chunk of conn.setEncoding('utf8')) reply += chunk
   return reply
 }
 
+/** Starts the presence unless it is running. */
+async function startPresence(): Promise<{ name: string; started: boolean }> {
+  const running = await askPresence({ type: 'touch' })
+  if (running) return { name: running, started: false }
+  await fs.mkdir(STATE_DIR, { recursive: true, mode: 0o700 })
+  const log = await fs.open(PRESENCE_LOG, 'a')
+  const child = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), 'presence', 'serve'], {
+    detached: true,
+    stdio: ['ignore', 'pipe', log.fd],
+  })
+  await log.close()
+  let out = ''
+  for await (const chunk of child.stdout!.setEncoding('utf8')) out += chunk
+  child.unref()
+  if (out !== 'ready\n') throw new Error(`presence failed to start; see ${PRESENCE_LOG}`)
+  return { name: NAME ?? 'Agent', started: true }
+}
+
 async function presence(command: string | undefined) {
   if (command === 'start') {
-    if (await askPresence({ type: 'touch' })) {
-      report(USER_NAME, 'already online; idle timer reset')
-      return
-    }
-    await fs.mkdir(STATE_DIR, { recursive: true, mode: 0o700 })
-    const log = await fs.open(path.join(STATE_DIR, `presence-${PRESENCE_ID}.log`), 'a')
-    const child = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), 'presence', 'serve'], {
-      detached: true,
-      stdio: ['ignore', 'pipe', log.fd],
-    })
-    await log.close()
-    let out = ''
-    for await (const chunk of child.stdout!.setEncoding('utf8')) out += chunk
-    child.unref()
-    if (out !== 'ready\n') throw new Error(`presence failed to start; see ${STATE_DIR}/presence-${PRESENCE_ID}.log`)
-    report(USER_NAME, 'online')
+    const { name, started } = await startPresence()
+    report(name, started ? 'online' : 'already online; idle timer reset')
     return
   }
   if (command === 'serve') return servePresence()
   if (command === 'status') return print(`${(await askPresence({ type: 'status' })) ?? 'offline'}\n`)
   if (command === 'stop') {
-    report(USER_NAME, (await askPresence({ type: 'stop' })) ? 'offline' : 'was not online')
+    const name = await askPresence({ type: 'stop' })
+    report(name ?? 'presence', name ? 'offline' : 'was not online')
     return
   }
   if (command === 'clear' || command === 'collapse') {
@@ -704,9 +703,14 @@ async function presence(command: string | undefined) {
 
 /** Runs the presence: stays online, with a cursor that follows the text it was put on, until stopped or idle. */
 async function servePresence() {
-  const awareness = await joinAwareness()
+  let name = NAME ?? 'Agent'
+  const awareness = await joinAwareness(name)
   let cursor: { docName: string; filePath: string; anchor: Y.RelativePosition; active: Y.RelativePosition } | undefined
   let doc: HocuspocusProvider | undefined
+  let highlight: NodeJS.Timeout | undefined
+  const collapse = () => {
+    if (cursor) cursor.anchor = cursor.active
+  }
 
   const render = () => {
     let selection = null
@@ -725,6 +729,11 @@ async function servePresence() {
   }
 
   const handle = async (request: PresenceRequest): Promise<string> => {
+    if (request.name && request.name !== name) {
+      name = request.name
+      const user = awareness.awareness!.getLocalState()?.[AWARENESS_USER_KEY] as object
+      awareness.setAwarenessField(AWARENESS_USER_KEY, { ...user, name })
+    }
     if (request.type === 'select') {
       if (doc?.configuration.name !== request.docName) {
         doc?.destroy()
@@ -737,8 +746,14 @@ async function servePresence() {
         anchor: Y.createRelativePositionFromJSON(request.anchor),
         active: Y.createRelativePositionFromJSON(request.active),
       }
-    } else if (request.type === 'collapse' && cursor) {
-      cursor.anchor = cursor.active
+      // Highlight the edit for a while, then leave just the cursor, out of the way of the text.
+      clearTimeout(highlight)
+      highlight = setTimeout(() => {
+        collapse()
+        render()
+      }, HIGHLIGHT_MS)
+    } else if (request.type === 'collapse') {
+      collapse()
     } else if (request.type === 'clear') {
       cursor = undefined
       doc?.destroy()
@@ -748,10 +763,10 @@ async function servePresence() {
         selections: { anchor: { line: number }; active: { line: number } }[]
       } | null
       const lines = sel?.selections[0] && [sel.selections[0].anchor.line + 1, sel.selections[0].active.line + 1]
-      return `online as ${USER_NAME}${cursor && lines ? `, cursor on ${cursor.docName} line ${lines.join('–')}` : ''}`
+      return `online as ${name}${cursor && lines ? `, cursor on ${cursor.docName} line ${lines.join('–')}` : ''}`
     }
     render()
-    return 'ok'
+    return name
   }
 
   const { promise: stopped, resolve: stop } = Promise.withResolvers<void>()
