@@ -1,0 +1,48 @@
+Don't open OAuth URLs whose redirect_uri is a loopback address, as these are bound to fail.
+This cuts off futile efforts by extensions like Claude Code to authenticate through the browser.
+
+We're assuming that most extensions in this situation will do what Claude Code does:
+provide a fallback workflow that asks the user to copy and paste a URL, and then copy and paste a token.
+==========================================================================
+diff --git a/lib/vscode/src/vs/server/node/server.cli.ts b/lib/vscode/src/vs/server/node/server.cli.ts
+index 467be68..4e4bb2e 100644
+--- a/lib/vscode/src/vs/server/node/server.cli.ts
++++ b/lib/vscode/src/vs/server/node/server.cli.ts
+@@ -418,7 +418,14 @@ async function openInBrowser(args: string[], verbose: boolean) {
+ 	for (const location of args) {
+ 		try {
+ 			if (/^[a-z-]+:\/\/.+/.test(location)) {
+-				uris.push(new URL(location).href);
++				const url = new URL(location);
++				if (redirectsToLoopback(url)) {
++					if (verbose) {
++						console.log(`Not opening ${url.origin}: its redirect_uri is a loopback address`);
++					}
++					continue;
++				}
++				uris.push(url.href);
+ 			} else {
+ 				uris.push(pathToURI(location).href);
+ 			}
+@@ -436,6 +443,21 @@ async function openInBrowser(args: string[], verbose: boolean) {
+ 	}
+ }
+ 
++function redirectsToLoopback(url: URL): boolean {
++	return url.searchParams.getAll('redirect_uri').some(redirectUri => {
++		let hostname: string;
++		try {
++			hostname = new URL(redirectUri).hostname;
++		} catch {
++			return false;
++		}
++		// WHATWG URL parsing lowercases the host and normalizes IP addresses
++		// (`127.1` becomes `127.0.0.1`, `[0:0:0:0:0:0:0:1]` becomes `[::1]`).
++		return hostname === 'localhost' || hostname.endsWith('.localhost')
++			|| hostname === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(hostname);
++	});
++}
++
+ async function sendToPipe(args: PipeCommand, verbose: boolean): Promise<string> {
+ 	const http = await import('http');
+ 	if (verbose) {
