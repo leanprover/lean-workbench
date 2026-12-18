@@ -5,7 +5,7 @@ import { getProjectDir } from '@leanprover/workbench-shared/node'
 import { forbidden } from 'next/navigation'
 
 import { getDb } from '@/lib/server/db'
-import { canAccessProject } from '@/lib/server/util'
+import { canAccessProject, projectAccessSelect } from '@/lib/server/util'
 import { getValidatedCredentialCookies } from '@/lib/server/vscAuth'
 
 /** Queried by Nginx to authorize a request at a `file-<projectId>.` origin.
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   const db = getDb()
   const project = await db.project.findUnique({
     where: { id: projectId },
-    select: { id: true, isPublic: true, userId: true },
+    select: { id: true, ...projectAccessSelect },
   })
 
   if (!project) forbidden() // Project was deleted or bogus
