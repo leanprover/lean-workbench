@@ -63,18 +63,26 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
           canPublish: canPublishHere && (await hasPublishManifest(getProjectDir(user, p.id))),
         })),
     ),
-    db.projectPerspective.findMany({
-      where: {
-        viewerId: user.id,
-        project: { userId: { not: user.id }, isPublic: true },
-      },
-      select: {
-        projectId: true,
-        lastAccessed: true,
-        project: { select: { id: true, name: true, createdAt: true, user: { select: { name: true } } } },
-      },
-      orderBy: { lastAccessed: 'desc' },
-    }),
+    // Projects shared with this user, plus public projects they have opened before.
+    db.project
+      .findMany({
+        where: {
+          userId: { not: user.id },
+          OR: [
+            { shares: { some: { userId: user.id } } },
+            { isPublic: true, perspectives: { some: { viewerId: user.id } } },
+          ],
+        },
+        select: {
+          id: true,
+          name: true,
+          createdAt: true,
+          user: { select: { name: true } },
+          perspectives: { where: { viewerId: user.id }, select: { lastAccessed: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      })
+      .then(projects => projects.sort(compareLastAccessedDesc)),
   ])
 
   const templates = (await listTemplates()).filter(template => template.visible)
@@ -114,15 +122,18 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
         </section>
         {otherProjects.length > 0 && cfg.isPublicProjectSharingEnabled && (
           <section>
-            <h2>Projects you’ve accessed</h2>
+            <h2>Other projects</h2>
             <ul className='action-list'>
-              {otherProjects.map(({ project, lastAccessed }) => (
+              {otherProjects.map(project => (
                 <li key={project.id}>
                   <div>
                     <div>
                       <ProjectLink ownerUsername={project.user.name} projectName={project.name} />
                     </div>
-                    <ShowProjectDates createdAt={project.createdAt} lastAccessed={lastAccessed} />
+                    <ShowProjectDates
+                      createdAt={project.createdAt}
+                      lastAccessed={project.perspectives[0]?.lastAccessed ?? null}
+                    />
                   </div>
                 </li>
               ))}
