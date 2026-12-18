@@ -46,6 +46,22 @@ export const shareWithUser = submitAction(
   },
 )
 
+/** Up to 10 users, other than the owner and those the project is already shared with,
+ * whose usernames contain {@link query} (case-insensitively). */
+export async function searchUsers(raw: z.input<typeof zSearchUsers>) {
+  const { userName, projectName, query } = zSearchUsers.parse(raw)
+  const { owner, project } = await requireProjectOwner(userName, projectName)
+  // Prisma's `contains` is a SQLite `LIKE`, which is case-insensitive for ASCII.
+  return getDb().user.findMany({
+    where: { name: { contains: query }, id: { not: owner.id }, shares: { none: { projectId: project.id } } },
+    select: { id: true, name: true, displayName: true, image: true },
+    orderBy: { name: 'asc' },
+    take: 10,
+  })
+}
+
+const zSearchUsers = zShareTarget.extend({ query: z.string().min(2) })
+
 /** Stop sharing the project with one user. */
 export const unshareUser = serverAction(
   zShareTarget.extend({ targetUserId: zUserId }),
