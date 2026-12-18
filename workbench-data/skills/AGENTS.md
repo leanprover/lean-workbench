@@ -20,6 +20,9 @@ You are running inside a sandbox on a shared machine.
 Avoid creating significant CPU-bound computations without clear instruction from users.
 Expensive computations that are built in to the project, like running `lake build`, are generally ok.
 
+The `code-server` software is run with the `--disable-proxy` option as a security measure.
+That means that `/proxy/<port>` links are disabled, and it is not possible to start a web service inside the sandbox and have the user access that web service from their browser.
+
 ## Skills
 
  - Load the `workbench-collab` skill before interacting with the filesystem.
