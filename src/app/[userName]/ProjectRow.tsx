@@ -17,6 +17,7 @@ interface ProjectRowProps {
   projectId: string
   name: string
   isPublic: boolean
+  isShared: boolean
   username: string
   /** Whether the project declares a publish manifest; if not, it has no publish page to link to. */
   canPublish: boolean
@@ -28,6 +29,7 @@ export function ProjectRow({
   projectId,
   name,
   isPublic,
+  isShared,
   username,
   canPublish,
   createdAt,
@@ -82,9 +84,11 @@ export function ProjectRow({
   const actionPending = deletePending || visibilityPending
   const error = deleteError ?? visibilityError
 
-  const projectSharingDescription = cfg.isPublicProjectSharingEnabled
-    ? 'Project is publicly editable by any logged-in user'
-    : 'Project is set to public, though all project sharing is currently disabled'
+  const sharingDisabledNote = cfg.isPublicProjectSharingEnabled
+    ? ''
+    : ', though all project sharing is currently disabled'
+  const publicDescription = `Project is publicly editable by any logged-in user${sharingDisabledNote}`
+  const sharedDescription = `Project is shared with specific users${sharingDisabledNote}`
 
   return (
     <>
@@ -94,13 +98,16 @@ export function ProjectRow({
           {isPublic && (
             <>
               {' '}
-              <span
-                role='img'
-                aria-label={projectSharingDescription}
-                title={projectSharingDescription}
-                style={{ cursor: 'default' }}
-              >
+              <span role='img' aria-label={publicDescription} title={publicDescription} style={{ cursor: 'default' }}>
                 🌐
+              </span>
+            </>
+          )}
+          {isShared && (
+            <>
+              {' '}
+              <span role='img' aria-label={sharedDescription} title={sharedDescription} style={{ cursor: 'default' }}>
+                👥
               </span>
             </>
           )}
@@ -129,6 +136,9 @@ export function ProjectRow({
                 >
                   {isPublic ? 'Make private' : 'Make public'}
                 </MenuItem>
+              )}
+              {(cfg.isPublicProjectSharingEnabled || isShared) && (
+                <MenuLinkItem href={`/${username}/${encodeURIComponent(name)}/share`}>Sharing</MenuLinkItem>
               )}
               {canPublish && (
                 <MenuLinkItem href={`/${username}/${encodeURIComponent(name)}/publish`}>Publish</MenuLinkItem>
