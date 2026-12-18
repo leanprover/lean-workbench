@@ -36,9 +36,10 @@ The agent-collab tool will ensure that edits go directly to disk when they fall 
 
 `agent-collab.mjs` is a self-contained Node script that can be invoked on the command line. (It works with the Node ≥ 24 installed on this system at `/usr/bin/node`.) The tool always resolves relative paths against the project root `/workspace/<project>`, not against the current directory.
 
+Each command you run starts in a fresh shell, so nothing set in one command carries over: write out the path to `agent-collab.mjs`, or define `AC` in the same command that uses it), and give your name when you start the presence.
+
 ```sh
 AC="node /path/to/workbench-collab/scripts/agent-collab.mjs"
-export WB_COLLAB_NAME="Claude"                # the name shown on your cursor; use your agent name
 
 $AC status Main.lean Foo/Bar.lean             # one "tracked|not-tracked|not-synced<TAB>path" line per file
 $AC read Main.lean                            # print a file's current state
@@ -98,17 +99,28 @@ Save freely, as any collaborator would, rather than asking the user to save:
 
 ### Staying online
 
-Without a presence, `edit` connects as `WB_COLLAB_NAME` only for the second or two an edit takes, so you never show up under "Online users" in the Workbench panel.
+Your first `edit` or `write` puts you online under "Online users" in the Workbench panel.
+A cursor is present on the last you changed.
+
+A background process, your *presence*, keeps you appearing online.
+
+, `edit` connects as `WB_COLLAB_NAME` only for the second or two an edit takes, so you never show up under "Online users" in 
 To be visible as a collaborator for the whole session:
 
- - Run `$AC presence start` before your first edit.
-   This starts a background process that keeps `WB_COLLAB_NAME` online; if one is already running, it only resets the idle timer.
- - While it runs, `edit` moves the presence's cursor instead of connecting a second cursor.
-   The cursor **stays on your last edit**, so the user can see where you were working.
- - `$AC presence clear` removes the cursor entirely.
- - `$AC presence collapse` turns the cursor from a highlighted region to a zero-width cursor at the end of that region.
- - Run `$AC presence stop` when you finish your task or the session ends, so you don't appear online after leaving.
-   Your presence will go offline after `WB_COLLAB_PRESENCE_IDLE_MIN` minutes with no activity (default 30).
+ - Before your first edit, start your presence with your name: `WB_COLLAB_NAME=Claude $AC presence start` (use your agent name).
+ - The cursor **stays on your last edit**, so the user can see where you were working.
+   After 20 seconds, the highlight on the changed text collapses to a zero-width cursor.
+ - `$AC presence collapse` collapses the cursor right away.
+ - `$AC presence clear` removes the cursor entirely, without removing your presence.
+ - Run `$AC presence stop` when you the user is done working with you, so you don't appear online after leaving.
+   Otherwise your presence goes offline after `WB_COLLAB_PRESENCE_IDLE_MIN` minutes with no activity (default 30).
+
+### Acting like a collaborator
+
+Expect users to issue a series of requests, and maintain a presence throughout: a task is not a single turn, it is more like a session.
+
+When modifying files that are tracked in the collaborative state, present incremental work to your collaborators as soon as it is ready.
+Work that is not finalized should be moved into collaborative state as soon as it is practical: if you know you're going to move a function around and then prove something about it, perform the move first.
 
 ### Edit format
 
@@ -150,6 +162,8 @@ The rules:
  - **Text that contains a marker line**, such as an unresolved git conflict, can't be expressed as a block; the tool rejects it rather than guessing.
    Use JSON for that case: `{"edits": [{"old": "...", "new": "..."}]}` on stdin.
    Generate the JSON with a serializer (Python, Node, jq), never by hand: an unescaped `\t` or `\n`, as in TeX, silently becomes a tab or newline.
+
+Edits are highlighted for the users you are collaborating with, so prefer targeted search/replace blocks over large single edits if possible.
 
 ## Caveats
 
