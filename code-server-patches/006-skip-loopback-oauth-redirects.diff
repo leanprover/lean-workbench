@@ -1,0 +1,42 @@
+Don't open OAuth URLs whose redirect_uri is a loopback address that we have determined is bound to fail.
+This currently cuts off (only) futile efforts by extensions like Claude Code to authenticate through the browser.
+Users will only see Claude Code's fallback workflow, which asks the user to copy and paste a URL, and then copy and paste a token.
+==========================================================================
+diff --git a/lib/vscode/src/vs/server/node/server.cli.ts b/lib/vscode/src/vs/server/node/server.cli.ts
+index 467be68..4e4bb2e 100644
+--- a/lib/vscode/src/vs/server/node/server.cli.ts
++++ b/lib/vscode/src/vs/server/node/server.cli.ts
+@@ -418,7 +418,14 @@ async function openInBrowser(args: string[], verbose: boolean) {
+ 	for (const location of args) {
+ 		try {
+ 			if (/^[a-z-]+:\/\/.+/.test(location)) {
+-				uris.push(new URL(location).href);
++				const url = new URL(location);
++				if (isBrokenLoopbackSignIn(url)) {
++					if (verbose) {
++						console.log(`Not opening ${url.origin}: its redirect_uri is a loopback address`);
++					}
++					continue;
++				}
++				uris.push(url.href);
+ 			} else {
+ 				uris.push(pathToURI(location).href);
+ 			}
+@@ -436,6 +443,17 @@ async function openInBrowser(args: string[], verbose: boolean) {
+ 	}
+ }
+ 
++// The OAuth client ID of Claude Code, for both its Claude subscription and Console sign-ins.
++const CLAUDE_CODE_CLIENT_ID = '9d1c250a-e61b-44d9-88ed-5944d1962f5e';
++
++function isBrokenLoopbackSignIn(url: URL): boolean {
++	const redirectUris = url.searchParams.getAll('redirect_uri');
++	return url.protocol === 'https:'
++		&& url.searchParams.get('client_id') === CLAUDE_CODE_CLIENT_ID
++		&& redirectUris.length === 1
++		&& /^http:\/\/localhost:\d+\/callback$/.test(redirectUris[0]);
++}
++
+ async function sendToPipe(args: PipeCommand, verbose: boolean): Promise<string> {
+ 	const http = await import('http');
+ 	if (verbose) {
