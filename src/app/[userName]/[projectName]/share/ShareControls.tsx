@@ -2,13 +2,14 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { startTransition } from 'react'
+import { startTransition, useState } from 'react'
 
 import { AvatarIcon } from '@/app/components/AvatarIcon'
 import { ErrorBox } from '@/app/components/ErrorBox'
 import { useServerAction } from '@/lib/client/util'
 
 import { setVisibility, shareWithUser, unshareUser } from './actions'
+import { UserNameField } from './UserNameField'
 
 interface Collaborator {
   id: string
@@ -29,7 +30,11 @@ interface ShareControlsProps {
 export function ShareControls({ userName, projectName, isPublic, sharingEnabled, collaborators }: ShareControlsProps) {
   const router = useRouter()
   const refresh = () => router.refresh()
-  const [shareError, shareAction, sharePending] = useServerAction(shareWithUser, refresh)
+  const [targetUserName, setTargetUserName] = useState('')
+  const [shareError, shareAction, sharePending] = useServerAction(shareWithUser, () => {
+    setTargetUserName('')
+    refresh()
+  })
   const [unshareError, unshareAction, unsharePending] = useServerAction(unshareUser, refresh)
   const [visibilityError, visibilityAction, visibilityPending] = useServerAction(setVisibility, refresh)
 
@@ -97,13 +102,12 @@ export function ShareControls({ userName, projectName, isPublic, sharingEnabled,
               <form action={shareAction} style={{ display: 'contents' }}>
                 <input type='hidden' name='userName' value={userName} />
                 <input type='hidden' name='projectName' value={projectName} />
-                <input
-                  name='targetUserName'
-                  type='text'
-                  placeholder='Username'
-                  required
-                  disabled={sharePending}
-                  style={{ width: '100%' }}
+                <UserNameField
+                  userName={userName}
+                  projectName={projectName}
+                  value={targetUserName}
+                  onChange={setTargetUserName}
+                  isDisabled={sharePending}
                 />
                 <div className='actions'>
                   <button type='submit' disabled={sharePending}>
