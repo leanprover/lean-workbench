@@ -184,9 +184,11 @@ export class VscodeServerHandle implements AsyncDisposable {
           '--setenv', 'GIT_CONFIG_COUNT', '1',
           '--setenv', 'GIT_CONFIG_KEY_0', 'safe.directory',
           '--setenv', 'GIT_CONFIG_VALUE_0', '*',
+          // do not use the artifact cache for dependencies that don't enable it
+          '--setenv', 'LAKE_ARTIFACT_CACHE', 'false',
           ...devArgs,
           ...projectBindArgs,
-          '--', 
+          '--',
           path.join(getOpenVscodeServerDir(), 'bin', 'code-server'),
           '--socket', `/workspace/.vscode-server/${VSCODE_SOCKET_FILENAME}`,
           '--auth', 'none',

@@ -139,6 +139,8 @@ export async function startPublish(
       '--setenv', 'GIT_CONFIG_COUNT', '1',
       '--setenv', 'GIT_CONFIG_KEY_0', 'safe.directory',
       '--setenv', 'GIT_CONFIG_VALUE_0', '*',
+      // do not use the artifact cache for dependencies that don't enable it
+      '--setenv', 'LAKE_ARTIFACT_CACHE', 'false',
       ...mount.bindArgs,
       '--chdir', bwrapProjectDir(project.name),
       '--',
