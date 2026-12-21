@@ -298,6 +298,18 @@ See [doc/DEVELOPMENT.md](doc/DEVELOPMENT.md).
 
 ## Migration Notes
 
+### v0.0.23
+
+ - **This update requires manual migration.**
+   The following commands need to be run in the workbench root directory:
+
+   ```sh
+   docker compose down
+   docker compose pull
+   docker compose run --rm --entrypoint node lean-workbench /app/workbench/scripts/migrate-package-sets.ts
+   docker compose up -d
+   ```
+
 ### v0.0.21
 
  - **Wildcard domains and wildcard TLS are now required.**
