@@ -233,7 +233,30 @@ const packageSetSteps: SCRIPT_STEPS = [
 
       if (manifest.packages.length > 0) {
         console.log(`building default target(s) for ${manifest.packages.map(pack => pack.name).join(', ')}`)
-        sandbox(['lake', 'build', ...manifest.packages.map(pack => '@' + pack.name)], { args })
+        const targets = manifest.packages
+          .map(({ name }) => `@${name}`)
+          // up through v4.38.0-rc2, Verso's default targets don't build if verso is a dependent package
+          // should be removed after v4.38.0 is released
+          .flatMap(name => {
+            if (name === '@verso') {
+              return [
+                '@verso/Verso',
+                '@verso/verso',
+                '@verso/VersoManual',
+                '@verso/VersoBlog',
+                '@verso/VersoIlluminate',
+                '@verso/VersoTutorial',
+                '@verso/«verso-serve»',
+                '@verso/«verso-literate»',
+                '@verso/«verso-html»',
+                '@verso/«verso-literate-html»',
+                '@verso/«verso-literate-plan»',
+                '@verso/Errata',
+              ]
+            }
+            return [name]
+          })
+        sandbox(['lake', 'build', ...targets], { args })
       }
 
       // Remove .lake/config lakefile construction cache, if it exists
