@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { STANDARD_TOOLCHAIN_ID_RE, zTemplateId } from '@leanprover/workbench-shared'
+import { leanVersionCompare, STANDARD_TOOLCHAIN_ID_RE, zTemplateId } from '@leanprover/workbench-shared'
 import { getScriptsDir, getTemplatesDir } from '@leanprover/workbench-shared/node'
 import z from 'zod'
 
@@ -80,12 +80,20 @@ export async function getAvailableTemplateSchemas(toolchain: string): Promise<st
 
   if (type !== 'lean4') return ['basic'] as const
 
-  const [isMathlibTag, isCSLibTag] = await Promise.all([
+  const [isMathlibTag, isCSLibTag, isVersoTag] = await Promise.all([
     githubAPI(`/repos/leanprover-community/mathlib4/git/ref/tags/${tag}`).then(res => res.ok),
     githubAPI(`/repos/leanprover/cslib/git/ref/tags/${tag}`).then(res => res.ok),
+    githubAPI(`/repos/leanprover/verso/git/ref/tags/${tag}`).then(
+      res => res.ok && leanVersionCompare(tag!, 'v4.34.0') >= 0,
+    ),
   ])
 
-  return [['basic'] as const, isMathlibTag ? (['mathlib'] as const) : [], isCSLibTag ? (['cslib'] as const) : []].flat()
+  return [
+    ['basic'] as const,
+    isMathlibTag ? (['mathlib'] as const) : [],
+    isCSLibTag ? (['cslib'] as const) : [],
+    isVersoTag ? (['verso-manual'] as const) : [],
+  ].flat()
 }
 
 export const zTemplateCreation = z.discriminatedUnion('type', [
