@@ -203,6 +203,7 @@ const packageSetSteps: SCRIPT_STEPS = [
         [
           '--bind', packageSetBuildDir, '/work',
           '--bind', homeDir, '/home/build',
+          '--setenv', 'LAKE_CACHE_DIR', '/work/.cache',
           '--ro-bind', path.join(packageSetBuildDir, 'lean-toolchain'), '/work/lean-toolchain',
           '--ro-bind', path.join(packageSetBuildDir, 'lake-manifest.json'), '/work/lake-manifest.json',
         ]
@@ -224,6 +225,7 @@ const packageSetSteps: SCRIPT_STEPS = [
         [
           '--bind', packageSetBuildDir, '/work',
           '--bind', homeDir, '/home/build',
+          '--setenv', 'LAKE_CACHE_DIR', '/work/.cache',
           '--ro-bind', path.join(packageSetBuildDir, 'lean-toolchain'), '/work/lean-toolchain',
           '--ro-bind', path.join(packageSetBuildDir, 'lake-manifest.json'), '/work/lake-manifest.json',
         ]
@@ -266,8 +268,14 @@ const packageSetSteps: SCRIPT_STEPS = [
       await assertRealDir(path.join(packageSetDir, 'project'))
       await assertRealDir(path.join(packageSetDir, 'project', '.lake'))
       await assertRealDir(path.join(packageSetDir, 'project', '.lake', 'packages'))
-      if ((await fs.readdir(path.join(packageSetDir, 'project'))).length !== 1)
-        throw new Error('Dependency build left artifacts besides `.lake` in the root directory')
+      if (await existsAsync(path.join(packageSetDir, 'project', '.cache'))) {
+        await assertRealDir(path.join(packageSetDir, 'project', '.cache'))
+        if ((await fs.readdir(path.join(packageSetDir, 'project'))).length !== 2)
+          throw new Error('Dependency build left artifacts besides `.lake` and `.cache` in the root directory')
+      } else {
+        if ((await fs.readdir(path.join(packageSetDir, 'project'))).length !== 1)
+          throw new Error('Dependency build left artifacts besides `.lake` in the root directory')
+      }
       if ((await fs.readdir(path.join(packageSetDir, 'project', '.lake'))).length !== 1)
         throw new Error('Dependency build left artifacts besides `packages` in `.lake`')
 
@@ -288,17 +296,18 @@ export const steps: SCRIPT_STEPS = [
     async go() {
       const packageSetDir = path.join(getPackageSetsDir(), manifestHash)
 
-      // TODO: if we're *not* constructing a read-only template, then the read-only .lake/packages mount can be an overlay
       // TODO: capture build artifacts from this step in the template (https://github.com/leanprover/lean-workbench/issues/50)
       const args =
         // prettier-ignore
         [
+          '--overlay-src', path.join(packageSetDir, 'project'),
           '--overlay-src', sourceDir,
           '--tmp-overlay', '/work',
-          '--dir', '/work/.lake',
+          '--setenv', 'LAKE_CACHE_DIR', '/work/.cache',
           '--ro-bind', path.join(sourceDir, 'lake-manifest.json'), '/work/lake-manifest.json',
+          '--ro-bind', path.join(packageSetDir, 'lean-toolchain'), '/work/lean-toolchain',
+          // TODO: if we're *not* constructing a read-only template, this step isn't needed
           '--ro-bind', path.join(packageSetDir, 'project', '.lake', 'packages'), '/work/.lake/packages',
-          '--ro-bind', path.join(packageSetDir, 'lean-toolchain'), '/work/lean-toolchain'
         ]
 
       sandbox(['lake', 'build'], { args })
@@ -350,8 +359,9 @@ function sandbox(cmd: string[], opts: { args: string[] }) {
       '--setenv', 'ELAN_HOME', elanDir,
       '--setenv', 'MATHLIB_NO_CACHE_ON_UPDATE', '1',
       '--setenv', 'PATH', `${elanDir}/bin:/usr/local/bin:/usr/bin:/bin`,
+      // Only use Lake cache with explicit opt-in
+      '--setenv', 'LAKE_ARTIFACT_CACHE', 'false',
       '--setenv', 'LAKE_RESTORE_ARTIFACTS', '1',
-      '--setenv', 'LAKE_CACHE_DIR', '/home/build/.cache/lake',
       // Prevent Git from waiting for user input on a bad url (redundant)
       '--setenv', 'GIT_TERMINAL_PROMPT', '0',
       '--setenv', 'GIT_SSH_COMMAND', 'ssh -o BatchMode=yes',
