@@ -121,14 +121,12 @@ until after entering the try-finally block that will clean it up.
 let workDir: string
 let sourceDir: string
 let packageSetBuildDir: string
-let packageSetCacheDir: string
 let templateDir: string
 let homeDir: string
 export const setup = async () => {
   workDir = await makeTempBuildDir('create')
   sourceDir = path.join(workDir, 'source')
   packageSetBuildDir = path.join(workDir, 'package-set-build')
-  packageSetCacheDir = path.join(workDir, 'package-set-cache')
   templateDir = path.join(workDir, 'template')
   homeDir = path.join(workDir, 'home')
 
@@ -188,13 +186,20 @@ export const steps: SCRIPT_STEPS = [
         isReusingPackageSet = false
         console.log('This package set needs to be created')
         await mkUserDir(packageSetBuildDir)
-        await mkUserDir(packageSetCacheDir)
-        await fs.copyFile(path.join(sourceDir, 'lean-toolchain'), path.join(packageSetBuildDir, 'lean-toolchain'))
+        await mkUserDir(path.join(packageSetBuildDir, 'data'))
+        await mkUserDir(path.join(packageSetBuildDir, 'cache'))
+        await fs.copyFile(
+          path.join(sourceDir, 'lean-toolchain'),
+          path.join(packageSetBuildDir, 'data', 'lean-toolchain'),
+        )
         await fs.copyFile(
           path.join(sourceDir, 'lake-manifest.json'),
-          path.join(packageSetBuildDir, 'lake-manifest.json'),
+          path.join(packageSetBuildDir, 'data', 'lake-manifest.json'),
         )
-        await fs.writeFile(path.join(packageSetBuildDir, 'lakefile.toml'), generateLakefileForManifest(manifest))
+        await fs.writeFile(
+          path.join(packageSetBuildDir, 'data', 'lakefile.toml'),
+          generateLakefileForManifest(manifest),
+        )
       }
     },
   },
@@ -208,16 +213,15 @@ export const steps: SCRIPT_STEPS = [
         [
           '--bind', packageSetBuildDir, '/work',
           '--bind', homeDir, '/home/build',
-          '--bind', packageSetCacheDir, '/cache',
-          '--setenv', 'LAKE_CACHE_DIR', '/cache',
-          '--ro-bind', path.join(packageSetBuildDir, 'lean-toolchain'), '/work/lean-toolchain',
-          '--ro-bind', path.join(packageSetBuildDir, 'lake-manifest.json'), '/work/lake-manifest.json',
+          '--setenv', 'LAKE_CACHE_DIR', '/work/cache',
+          '--ro-bind', path.join(packageSetBuildDir, 'data', 'lean-toolchain'), '/work/data/lean-toolchain',
+          '--ro-bind', path.join(packageSetBuildDir, 'data', 'lake-manifest.json'), '/work/data/lake-manifest.json',
         ]
 
-      sandbox(['mkdir', '-p', '.lake/packages'], { args })
-      sandbox(['lake', 'resolve-deps'], { args })
+      sandbox(['mkdir', '-p', 'data/.lake/packages'], { args })
+      sandbox(['lake', 'resolve-deps'], { args, cwd: '/work/data' })
       if (manifest.packages.some(pack => pack.name.toLowerCase() === 'mathlib')) {
-        sandbox(['lake', 'exe', 'cache', 'get'], { args })
+        sandbox(['lake', 'exe', 'cache', 'get'], { args, cwd: '/work/data' })
       }
     },
   },
@@ -231,24 +235,23 @@ export const steps: SCRIPT_STEPS = [
         [
           '--bind', packageSetBuildDir, '/work',
           '--bind', homeDir, '/home/build',
-          '--bind', packageSetCacheDir, '/cache',
-          '--setenv', 'LAKE_CACHE_DIR', '/cache',
-          '--ro-bind', path.join(packageSetBuildDir, 'lean-toolchain'), '/work/lean-toolchain',
-          '--ro-bind', path.join(packageSetBuildDir, 'lake-manifest.json'), '/work/lake-manifest.json',
+          '--setenv', 'LAKE_CACHE_DIR', '/work/cache',
+          '--ro-bind', path.join(packageSetBuildDir, 'data', 'lean-toolchain'), '/work/data/lean-toolchain',
+          '--ro-bind', path.join(packageSetBuildDir,'data', 'lake-manifest.json'), '/work/data/lake-manifest.json',
         ]
 
       if (manifest.packages.length > 0) {
         console.log(`building default target(s) for ${manifest.packages.map(pack => pack.name).join(', ')}`)
-        sandbox(['lake', 'build', ...manifest.packages.map(pack => '@' + pack.name)], { args })
+        sandbox(['lake', 'build', ...manifest.packages.map(pack => '@' + pack.name)], { args, cwd: '/work/data' })
       }
 
       // Remove .lake/config lakefile construction cache, if it exists
-      sandbox(['rm', '-rf', '.lake/config'], { args })
+      sandbox(['rm', '-rf', 'data/.lake/config'], { args })
 
       await Promise.all([
-        fs.unlink(path.join(packageSetBuildDir, 'lake-manifest.json')),
-        fs.unlink(path.join(packageSetBuildDir, 'lakefile.toml')),
-        fs.unlink(path.join(packageSetBuildDir, 'lean-toolchain')),
+        fs.unlink(path.join(packageSetBuildDir, 'data', 'lake-manifest.json')),
+        fs.unlink(path.join(packageSetBuildDir, 'data', 'lakefile.toml')),
+        fs.unlink(path.join(packageSetBuildDir, 'data', 'lean-toolchain')),
       ])
     },
   },
@@ -263,22 +266,18 @@ export const steps: SCRIPT_STEPS = [
       await mkUserDir(path.join(packageSetDir, 'data'))
       await mkUserDir(path.join(packageSetDir, 'data', '.lake'))
 
-      // Defensive: an adversary *could* retain write access to `packageSetBuildDir`
+      // Defensive: an adversary *could* retain write access to `packageSetBuildDir` in some circumstances
       // The copy operation creates a definitely-not-mutable directory
-      sandbox(['cp', '-aT', '--reflink=auto', '/src', '/work/cache'], {
-        args: // prettier-ignore
-        [
-          '--ro-bind', packageSetCacheDir, '/src',
-          '--bind', packageSetDir, '/work',
-        ],
-      })
-      sandbox(['cp', '-aT', '--reflink=auto', '/src', '/work/data'], {
+      sandbox(['cp', '-a', '--reflink=auto', '/src/data', '/src/cache', '/work/'], {
         args: // prettier-ignore
         [
           '--ro-bind', packageSetBuildDir, '/src',
           '--bind', packageSetDir, '/work',
         ],
       })
+
+      await assertRealDir(path.join(packageSetDir, 'cache'))
+      await assertRealDir(path.join(packageSetDir, 'data'))
       await assertRealDir(path.join(packageSetDir, 'data', '.lake'))
       await assertRealDir(path.join(packageSetDir, 'data', '.lake', 'packages'))
       if ((await fs.readdir(path.join(packageSetDir, 'data'))).length !== 1)
@@ -355,7 +354,7 @@ export const report = async () => {
 
 const elanDir = getElanDir()
 const stdio = await bwrapStdio()
-function sandbox(cmd: string[], opts?: { args?: string[] }) {
+function sandbox(cmd: string[], opts?: { args?: string[]; cwd?: string }) {
   exe(
     'setpriv',
     // prettier-ignore
@@ -371,7 +370,7 @@ function sandbox(cmd: string[], opts?: { args?: string[] }) {
       '--setenv', 'GIT_TERMINAL_PROMPT', '0',
       '--setenv', 'GIT_SSH_COMMAND', 'ssh -o BatchMode=yes',
       ...(opts?.args ?? ['--dir', '/work']),
-      '--chdir', '/work',
+      '--chdir', opts?.cwd ?? '/work',
       '--', ...cmd
     ],
     { stdio },
