@@ -10,7 +10,7 @@ import { nextCookies } from 'better-auth/next-js'
 import crypto from 'crypto'
 import { io } from 'next/cache'
 import { headers } from 'next/headers'
-import { forbidden, unauthorized } from 'next/navigation'
+import { forbidden, redirect, unauthorized } from 'next/navigation'
 
 import { getConfig, hasGitHubAuth, saveConfig, type ServerConfig } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
@@ -183,6 +183,11 @@ async function createAuth() {
           required: false,
           input: true,
         },
+        confirmedAt: {
+          type: 'date',
+          required: false,
+          input: false,
+        },
         // NOTE: non-scalar fields cannot be encoded here.
         // We read them via Prisma when needed.
       },
@@ -227,7 +232,15 @@ export async function addEmailPasswordUser(name: string, email: string, password
     if (byName || byEmail) return null
 
     const userId = generateId(32)
-    const newUser = await tx.user.create({ data: { id: userId, name, email, isAdmin } })
+    const newUser = await tx.user.create({
+      data: {
+        id: userId,
+        name,
+        email,
+        isAdmin,
+        confirmedAt: isAdmin ? new Date() : undefined,
+      },
+    })
     const accountId = generateId(32)
     await tx.account.create({
       data: {
@@ -277,6 +290,7 @@ export async function getUserSession(): Promise<null | SessionAndUser> {
 export async function requireAuth(): Promise<SessionAndUser> {
   const auth = await getUserSession()
   if (!auth) unauthorized()
+  if (!auth.user.confirmedAt) redirect('/welcome')
   return auth
 }
 

@@ -6,7 +6,8 @@ import { editorCredentialSetCookie } from '@/lib/server/vscAuth'
 export async function GET(_req: Request, context: RouteContext<'/api/vs/[perspectiveId]'>) {
   const headers = { 'Cache-Control': 'no-store' }
   const session = await getUserSession()
-  if (!session) return new Response(`Not logged in. Reload the project page.`, { status: 401, headers })
+  if (!session || !session.user.confirmedAt)
+    return new Response(`Not logged in. Reload the project page.`, { status: 401, headers })
 
   const { perspectiveId } = await context.params
   if (!(await isPerspectiveValidForUser(session.user.id, perspectiveId))) {

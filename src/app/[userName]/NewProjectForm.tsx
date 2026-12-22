@@ -63,11 +63,11 @@ export function NewProjectForm(props: NewProjectProps) {
         />
       </label>
       {createError && <div style={{ color: '#dc2626', fontSize: 13, marginBottom: 8 }}>{createError}</div>}
-      <div>
+      <div className='buttonRow'>
         <button type='submit' disabled={createPending}>
           Create
         </button>
-        <button type='button' onClick={() => setOpen(false)} disabled={createPending} style={{ marginLeft: 8 }}>
+        <button type='button' onClick={() => setOpen(false)} disabled={createPending}>
           Cancel
         </button>
       </div>

@@ -36,6 +36,7 @@ model User {
   // Workbench-specific fields
   displayName  String?
   isAdmin      Boolean              @default(false)
+  confirmedAt  DateTime?
   /// Projects owned by this user.
   /// TODO: The user may also have read/write access to other users' projects.
   projects     Project[]
