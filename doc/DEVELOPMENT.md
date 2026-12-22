@@ -177,13 +177,12 @@ and `~/.lean-workbench/data/` (directory on host system) for `install.sh` deploy
     toolchains/
       leanprover--lean4---v4.X.Y/
 
-  package-sets/                 Pre-built shared dependencies (admin-managed)
-    mathlib-v4.X.Y/
-      mathlib/
-        .lake/packages/mathlib/   Source + compiled .oleans
-      batteries/
-        .lake/packages/batteries/
-      packages.txt              List of included packages
+  package-sets/                 Pre-built shared dependencies
+    <hash>/
+      lake-toolchain            Toolchain for package set
+      lake-manifest.json        Lake manifest used to generate package set
+      data/.lake/packages       Source + compiled .oleans
+      cache/                    Lake artifact cache (partially implemented; needed when dependencies use the cache)
 
   templates/                    Project templates (discovered at runtime)
     hello/

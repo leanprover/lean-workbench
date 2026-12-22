@@ -11,7 +11,7 @@ export default function template(props: BuiltinProps): BuiltinTemplate {
       require: [
         {
           name: 'mathlib',
-          git: 'https://github.com/leanprover-community/mathlib4',
+          git: 'https://github.com/leanprover-community/mathlib4.git',
           rev: props.versionTag,
         },
       ],

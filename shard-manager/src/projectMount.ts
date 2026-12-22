@@ -49,8 +49,8 @@ export class ProjectMountHandle implements AsyncDisposable {
  *   and each package as a read-only lower layer.
  *  `bwrap` arguments bind the merged (overlayfs) directory.
  *   - Package contents are expected to live on the host
- *     at `<packageSetDir>/<pkg>/.lake/packages/<pkg>`,
- *     so that mounting `<packageSetDir>/<pkg>` at the project root
+ *     at `<packageSetDir>/data/.lake/packages/<pkg>`,
+ *     so that mounting `<packageSetDir>/data` at the project root
  *     merges into the correct location in the overlay.
  *
  * Note: since mountpoints cannot be removed from within the sandbox,

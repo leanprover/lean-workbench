@@ -3,6 +3,8 @@ import fs from 'node:fs/promises'
 
 import type z from 'zod'
 
+import { USER_GID, USER_UID } from './bwrap.ts'
+
 interface ScriptExeOptions {
   cwd?: string
   /** Child stdio configuration.
@@ -73,4 +75,10 @@ export async function assertRealDir(path: string, msg?: string) {
   if (!stat?.isDirectory()) {
     throw new Error(msg ?? `'${path}' is not a directory`)
   }
+}
+
+/** Make a directory and chown to USER_UID:USER_GID. */
+export async function mkUserDir(path: string) {
+  await fs.mkdir(path)
+  await fs.chown(path, USER_UID, USER_GID)
 }

@@ -6,6 +6,7 @@ import * as toml from 'smol-toml'
 
 /** A builtin template is a module that default-exports a function from BuiltinProps to {@link BuiltinTemplate}. */
 export interface BuiltinProps {
+  namespace: string
   versionTag: string
 }
 

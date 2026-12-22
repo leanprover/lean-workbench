@@ -41,7 +41,7 @@ export function hashDependencies(toolchain: string, manifest: z.infer<typeof zLa
   })
 
   const canonical = { version: manifest.version, packages: packages }
-  return createHash('sha256').update(toolchain).update(JSON.stringify(canonical)).digest('hex')
+  return createHash('sha256').update("v1").update(toolchain).update(JSON.stringify(canonical)).digest('hex')
 }
 
 /** Create a TOML lakefile that matches the structure of a lake manifest closely enough that Lake won't try to update it.

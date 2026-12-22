@@ -1,11 +1,12 @@
 /*
 usage:
 run-ts.mjs create-template from-git TEMPLATE_ID TEMPLATE_NAME GIT_URL GIT_REV
-run-ts.mjs create-template from-builtin SCHEMA_NAME VERSION_TAG
+run-ts.mjs create-template from-builtin SCHEMA_NAME NAMESPACE VERSION_TAG
 
 examples:
 run-ts.mjs create-template from-git new-template "Template" https://github.com/gancherj/Lait-Starter.git main
-run-ts.mjs create-template from-builtin basic v4.37.1
+run-ts.mjs create-template from-builtin basic lean4-nightly nightly-2026-04-04
+run-ts.mjs create-template from-builtin mathlib lean4 v4.37.0
 */
 
 import fs from 'node:fs/promises'
@@ -25,6 +26,7 @@ import {
   getTemplatesDir,
   hashDependencies,
   makeTempBuildDir,
+  mkUserDir,
   type SCRIPT_STEPS,
   SETPRIV_BWRAP_ARGS,
   USER_GID,
@@ -55,11 +57,13 @@ and then we throw that checkout away to build a package set cleanly.
 */
 let templateId: string
 let templateName: string
+let templateDescription: string | null
 let sourceSteps: SCRIPT_STEPS
 if (source === 'from-git') {
   const [id, name, gitUrl, gitRev] = process.argv.slice(4) as [string, string, string, string]
   templateId = id
   templateName = name
+  templateDescription = null
 
   sourceSteps = [
     {
@@ -73,14 +77,15 @@ if (source === 'from-git') {
     },
   ]
 } else if (source === 'from-builtin') {
-  const [templateSchema, versionTag] = process.argv.slice(4) as [string, string]
+  const [templateSchema, namespace, versionTag] = process.argv.slice(4) as [string, string, string]
   const generator = (await import(`./builtin-template/${templateSchema}.ts`)) as {
     default: (input: BuiltinProps) => BuiltinTemplate
   }
-  const template = generator.default({ versionTag })
+  const template = generator.default({ namespace, versionTag })
   templateId = `${templateSchema}-${versionTag.replaceAll('.', '-')}`
   templateName = template.name
-  const toolchain = `leanprover/lean4:${versionTag}`
+  templateDescription = template.description
+  const toolchain = `leanprover/${namespace}:${versionTag}`
 
   sourceSteps = [
     {
@@ -97,7 +102,7 @@ if (source === 'from-git') {
     {
       title: 'Generating lake-manifest.json',
       async go() {
-        sandbox(['lake', 'resolve-deps'], { args: ['--bind', sourceDir, '/work'] })
+        sandbox(['lake', '--keep-toolchain', 'resolve-deps'], { args: ['--bind', sourceDir, '/work'] })
         sandbox(['rm', '-rf', '.lake'], { args: ['--bind', sourceDir, '/work'] })
       },
     },
@@ -115,13 +120,15 @@ until after entering the try-finally block that will clean it up.
 */
 let workDir: string
 let sourceDir: string
-let packageSetDir: string
+let packageSetBuildDir: string
+let packageSetCacheDir: string
 let templateDir: string
 let homeDir: string
 export const setup = async () => {
   workDir = await makeTempBuildDir('create')
   sourceDir = path.join(workDir, 'source')
-  packageSetDir = path.join(workDir, 'package-set-construction')
+  packageSetBuildDir = path.join(workDir, 'package-set-build')
+  packageSetCacheDir = path.join(workDir, 'package-set-cache')
   templateDir = path.join(workDir, 'template')
   homeDir = path.join(workDir, 'home')
 
@@ -130,10 +137,8 @@ export const setup = async () => {
   }
 
   await fs.chmod(workDir, 0o0711)
-  await fs.mkdir(sourceDir, { recursive: true })
-  await fs.chown(sourceDir, USER_UID, USER_GID)
-  await fs.mkdir(homeDir, { recursive: true })
-  await fs.chown(homeDir, USER_UID, USER_GID)
+  await mkUserDir(sourceDir)
+  await mkUserDir(homeDir)
 }
 
 export const onExit = async () => {
@@ -147,7 +152,6 @@ let toolchain: string
 let manifest: z.infer<typeof zLakeManifest>
 let manifestHash: string
 let isReusingPackageSet: boolean
-let packagesLowerDir: string
 export const steps: SCRIPT_STEPS = [
   ...sourceSteps,
   {
@@ -179,17 +183,18 @@ export const steps: SCRIPT_STEPS = [
       console.log(`lake-manifest.json's dependencies hash to ${manifestHash}`)
       if (await existsAsync(path.join(path.join(getPackageSetsDir(), manifestHash)))) {
         isReusingPackageSet = true
-        packagesLowerDir = path.join(getPackageSetsDir(), manifestHash, 'data')
         console.log('Reusing existing package set')
       } else {
         isReusingPackageSet = false
-        packagesLowerDir = path.join(packageSetDir, 'data')
         console.log('This package set needs to be created')
-        await fs.mkdir(packagesLowerDir, { recursive: true })
-        await fs.chown(packagesLowerDir, USER_UID, USER_GID)
-        await fs.copyFile(path.join(sourceDir, 'lean-toolchain'), path.join(packageSetDir, 'lean-toolchain'))
-        await fs.copyFile(path.join(sourceDir, 'lake-manifest.json'), path.join(packageSetDir, 'lake-manifest.json'))
-        await fs.writeFile(path.join(packagesLowerDir, 'lakefile.toml'), generateLakefileForManifest(manifest))
+        await mkUserDir(packageSetBuildDir)
+        await mkUserDir(packageSetCacheDir)
+        await fs.copyFile(path.join(sourceDir, 'lean-toolchain'), path.join(packageSetBuildDir, 'lean-toolchain'))
+        await fs.copyFile(
+          path.join(sourceDir, 'lake-manifest.json'),
+          path.join(packageSetBuildDir, 'lake-manifest.json'),
+        )
+        await fs.writeFile(path.join(packageSetBuildDir, 'lakefile.toml'), generateLakefileForManifest(manifest))
       }
     },
   },
@@ -201,10 +206,12 @@ export const steps: SCRIPT_STEPS = [
       const args =
         // prettier-ignore
         [
-          '--bind', packagesLowerDir, '/work',
+          '--bind', packageSetBuildDir, '/work',
           '--bind', homeDir, '/home/build',
-          '--ro-bind', path.join(packageSetDir, 'lean-toolchain'), '/work/lean-toolchain',
-          '--ro-bind', path.join(packageSetDir, 'lake-manifest.json'), '/work/lake-manifest.json',
+          '--bind', packageSetCacheDir, '/cache',
+          '--setenv', 'LAKE_CACHE_DIR', '/cache',
+          '--ro-bind', path.join(packageSetBuildDir, 'lean-toolchain'), '/work/lean-toolchain',
+          '--ro-bind', path.join(packageSetBuildDir, 'lake-manifest.json'), '/work/lake-manifest.json',
         ]
 
       sandbox(['mkdir', '-p', '.lake/packages'], { args })
@@ -222,10 +229,12 @@ export const steps: SCRIPT_STEPS = [
       const args =
         // prettier-ignore
         [
-          '--bind', packagesLowerDir, '/work',
+          '--bind', packageSetBuildDir, '/work',
           '--bind', homeDir, '/home/build',
-          '--ro-bind', path.join(packageSetDir, 'lean-toolchain'), '/work/lean-toolchain',
-          '--ro-bind', path.join(packageSetDir, 'lake-manifest.json'), '/work/lake-manifest.json',
+          '--bind', packageSetCacheDir, '/cache',
+          '--setenv', 'LAKE_CACHE_DIR', '/cache',
+          '--ro-bind', path.join(packageSetBuildDir, 'lean-toolchain'), '/work/lean-toolchain',
+          '--ro-bind', path.join(packageSetBuildDir, 'lake-manifest.json'), '/work/lake-manifest.json',
         ]
 
       if (manifest.packages.length > 0) {
@@ -237,23 +246,55 @@ export const steps: SCRIPT_STEPS = [
       sandbox(['rm', '-rf', '.lake/config'], { args })
 
       await Promise.all([
-        fs.unlink(path.join(packagesLowerDir, 'lake-manifest.json')),
-        fs.unlink(path.join(packagesLowerDir, 'lakefile.toml')),
-        fs.unlink(path.join(packagesLowerDir, 'lean-toolchain')),
+        fs.unlink(path.join(packageSetBuildDir, 'lake-manifest.json')),
+        fs.unlink(path.join(packageSetBuildDir, 'lakefile.toml')),
+        fs.unlink(path.join(packageSetBuildDir, 'lean-toolchain')),
       ])
+    },
+  },
+  {
+    title: 'Constructing package set',
+    async go() {
+      if (isReusingPackageSet) return
+      const packageSetDir = path.join(workDir, 'package-set-construction')
+      await mkUserDir(packageSetDir)
+      await fs.copyFile(path.join(sourceDir, 'lean-toolchain'), path.join(packageSetDir, 'lean-toolchain'))
+      await fs.copyFile(path.join(sourceDir, 'lake-manifest.json'), path.join(packageSetDir, 'lake-manifest.json'))
+      await mkUserDir(path.join(packageSetDir, 'data'))
+      await mkUserDir(path.join(packageSetDir, 'data', '.lake'))
 
-      // Ensure that package set contains only `.lake/packages/*`
-      await assertRealDir(path.join(packagesLowerDir, '.lake'))
-      await assertRealDir(path.join(packagesLowerDir, '.lake', 'packages'))
-      if ((await fs.readdir(packagesLowerDir)).length !== 1)
+      // Defensive: an adversary *could* retain write access to `packageSetBuildDir`
+      // The copy operation creates a definitely-not-mutable directory
+      sandbox(['cp', '-aT', '--reflink=auto', '/src', '/work/cache'], {
+        args: // prettier-ignore
+        [
+          '--ro-bind', packageSetCacheDir, '/src',
+          '--bind', packageSetDir, '/work',
+        ],
+      })
+      sandbox(['cp', '-aT', '--reflink=auto', '/src', '/work/data'], {
+        args: // prettier-ignore
+        [
+          '--ro-bind', packageSetBuildDir, '/src',
+          '--bind', packageSetDir, '/work',
+        ],
+      })
+      await assertRealDir(path.join(packageSetDir, 'data', '.lake'))
+      await assertRealDir(path.join(packageSetDir, 'data', '.lake', 'packages'))
+      if ((await fs.readdir(path.join(packageSetDir, 'data'))).length !== 1)
         throw new Error('Dependency build left artifacts besides `.lake` in the root directory')
-      if ((await fs.readdir(path.join(packagesLowerDir, '.lake'))).length !== 1)
+      if ((await fs.readdir(path.join(packageSetDir, 'data', '.lake'))).length !== 1)
         throw new Error('Dependency build left artifacts besides `packages` in `.lake`')
+
+      // Even if the template build fails, we cache the package set at this point
+      await fs.rename(packageSetDir, path.join(getPackageSetsDir(), manifestHash))
     },
   },
   {
     title: 'Building package on top of dependencies',
     async go() {
+      const packageSetDir = path.join(getPackageSetsDir(), manifestHash)
+
       // TODO: if we're not constructing a read-only template, the read-only .lake/packages mount can be an overlay
       // TODO: write to the repodir to capture build artifacts
       const args =
@@ -262,9 +303,12 @@ export const steps: SCRIPT_STEPS = [
           '--overlay-src', sourceDir,
           '--tmp-overlay', '/work',
           '--dir', '/work/.lake',
-          '--ro-bind', path.join(packagesLowerDir, '.lake', 'packages'), '/work/.lake/packages',
-          '--ro-bind', path.join(packagesLowerDir, '..', 'lean-toolchain'), '/work/lean-toolchain',
-          '--ro-bind', path.join(packagesLowerDir, '..', 'lake-manifest.json'), '/work/lake-manifest.json',
+          '--ro-bind', path.join(sourceDir, 'lake-manifest.json'), '/work/lake-manifest.json',
+          '--ro-bind', path.join(packageSetDir, 'data', '.lake', 'packages'), '/work/.lake/packages',
+          '--ro-bind', path.join(packageSetDir, 'lean-toolchain'), '/work/lean-toolchain',
+          '--overlay-src', path.join(packageSetDir, 'cache'),
+          '--tmp-overlay', '/cache',
+          '--setenv', 'LAKE_CACHE_DIR', '/cache',
           '--setenv', 'LAKE_ARTIFACT_CACHE', 'false',
         ]
 
@@ -290,6 +334,7 @@ export const steps: SCRIPT_STEPS = [
         JSON.stringify({
           name: templateName,
           packageSet: manifestHash,
+          ...(templateDescription ? { description: templateDescription } : {}),
         }),
       )
     },
@@ -297,9 +342,6 @@ export const steps: SCRIPT_STEPS = [
   {
     title: 'Placing package set and template',
     async go() {
-      // Technically possible for the first rename to succeed and second to fail;
-      // the package set placement won't be rolled back if this happens.
-      if (!isReusingPackageSet) await fs.rename(packageSetDir, path.join(getPackageSetsDir(), manifestHash))
       await fs.rename(templateDir, path.join(getTemplatesDir(), templateId))
     },
   },

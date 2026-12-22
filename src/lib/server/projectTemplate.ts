@@ -114,9 +114,9 @@ export async function startTemplateCreation(props: TemplateCreation) {
   let args: string[]
   switch (props.type) {
     case 'schema': {
-      const [_all, _namespace, tag] = props.toolchain.match(STANDARD_TOOLCHAIN_ID_RE)!
+      const [_all, namespace, tag] = props.toolchain.match(STANDARD_TOOLCHAIN_ID_RE)!
       if (!/^[a-z-]*$/.test(props.schema)) throw new Error(`unexpected schema ${props.schema}`)
-      args = ['create-template', 'from-builtin', props.schema, tag!]
+      args = ['create-template', 'from-builtin', props.schema, namespace!, tag!]
       break
     }
     case 'gitRepo': {
