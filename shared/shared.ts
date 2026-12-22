@@ -198,7 +198,7 @@ export type BaseUser = z.output<typeof zBaseUser>
  * Project identity objects passed outside of the Next app.
  * Must match the pattern of the inferred Prisma `Project` type.
  */
-export const zBaseProject = z.object({ id: zProjectId, name: zProjectName })
+export const zBaseProject = z.object({ id: zProjectId, name: zProjectName, readOnlyDeps: z.boolean() })
 
 /**
  * Project identity objects passed outside of the Next app.
