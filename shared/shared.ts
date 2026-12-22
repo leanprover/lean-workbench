@@ -117,9 +117,14 @@ export const zWorkspaceMetadata = z.object({
   /** Metadata about the current project. */
   project: z.object({
     name: z.string(),
+    id: z.uuidv4(),
     owner: z.object({
       name: z.string(),
     }),
+  }),
+  /** Perspective. The origin URL for Workbench can be derived from baseUrl and perspective.id. */
+  perspective: z.object({
+    id: z.uuidv4(),
   }),
   /** Files that should be synced collaboratively across viewers.
    * Patterns are matched with minimatch. */
