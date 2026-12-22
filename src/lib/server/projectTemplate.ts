@@ -12,6 +12,7 @@ export const zTemplateMetadata = z.object({
   name: z.string(),
   description: z.string().optional(),
   packageSet: z.string().optional(),
+  readOnlyDeps: z.boolean().default(false),
   hidden: z.boolean().optional(),
 })
 
@@ -92,6 +93,7 @@ export const zTemplateCreation = z.discriminatedUnion('type', [
     type: z.literal('schema'),
     toolchain: z.string().regex(STANDARD_TOOLCHAIN_ID_RE),
     schema: z.string(),
+    readOnlyDepsSchema: z.boolean().default(false),
   }),
   z.object({
     type: z.literal('gitRepo'),
@@ -99,6 +101,7 @@ export const zTemplateCreation = z.discriminatedUnion('type', [
     gitRef: z.string('Git branch, tag, or commit required').trim().min(1, 'Git branch, tag, or commit required'),
     templateId: zTemplateId,
     templateName: z.string('Template name required').trim().min(1, 'Template name required'),
+    readOnlyDepsGit: z.boolean().default(false),
   }),
 ])
 type TemplateCreation = z.infer<typeof zTemplateCreation>
@@ -111,13 +114,23 @@ export async function startTemplateCreation(props: TemplateCreation) {
   let args: string[]
   switch (props.type) {
     case 'schema': {
+      const readOnly = props.readOnlyDepsSchema ? 'ro' : 'rw'
       const [_all, namespace, tag] = props.toolchain.match(STANDARD_TOOLCHAIN_ID_RE)!
       if (!/^[a-z-]*$/.test(props.schema)) throw new Error(`unexpected schema ${props.schema}`)
-      args = ['create-template', 'from-builtin', props.schema, namespace!, tag!]
+      args = ['create-template', 'from-builtin', readOnly, props.schema, namespace!, tag!]
       break
     }
     case 'gitRepo': {
-      args = ['create-template', 'from-git', props.templateId, props.templateName, props.gitRepo, props.gitRef]
+      const readOnly = props.readOnlyDepsGit ? 'ro' : 'rw'
+      args = [
+        'create-template',
+        'from-git',
+        readOnly,
+        props.templateId,
+        props.templateName,
+        props.gitRepo,
+        props.gitRef,
+      ]
     }
   }
 

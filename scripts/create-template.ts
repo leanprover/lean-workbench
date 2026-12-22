@@ -1,12 +1,12 @@
 /*
 usage:
-run-ts.mjs create-template from-git TEMPLATE_ID TEMPLATE_NAME GIT_URL GIT_REV
-run-ts.mjs create-template from-builtin SCHEMA_NAME NAMESPACE VERSION_TAG
+run-ts.mjs create-template from-git READONLY? TEMPLATE_ID TEMPLATE_NAME GIT_URL GIT_REV
+run-ts.mjs create-template from-builtin READONLY? SCHEMA_NAME NAMESPACE VERSION_TAG
 
 examples:
-run-ts.mjs create-template from-git new-template "Template" https://github.com/gancherj/Lait-Starter.git main
-run-ts.mjs create-template from-builtin basic lean4-nightly nightly-2026-04-04
-run-ts.mjs create-template from-builtin mathlib lean4 v4.37.0
+run-ts.mjs create-template from-git ro new-template "Template" https://github.com/gancherj/Lait-Starter.git main
+run-ts.mjs create-template from-builtin rw basic lean4-nightly nightly-2026-04-04
+run-ts.mjs create-template from-builtin ro mathlib lean4 v4.37.0
 */
 
 import fs from 'node:fs/promises'
@@ -38,6 +38,7 @@ import * as toml from 'smol-toml'
 
 import { type TemplateData, type TemplateProps, writeTemplateFile } from './template-schema/schema.ts'
 const source = process.argv[3]!
+const readOnlyDeps = process.argv[4] === 'ro'
 
 /*
 ## Setup and teardown
@@ -89,7 +90,7 @@ let templateName: string
 let templateDescription: string | null
 let sourceSteps: SCRIPT_STEPS
 if (source === 'from-git') {
-  const [id, name, gitUrl, gitRev] = process.argv.slice(4) as [string, string, string, string]
+  const [id, name, gitUrl, gitRev] = process.argv.slice(5) as [string, string, string, string]
   templateId = id
   templateName = name
   templateDescription = null
@@ -106,7 +107,7 @@ if (source === 'from-git') {
     },
   ]
 } else if (source === 'from-builtin') {
-  const [templateSchema, namespace, versionTag] = process.argv.slice(4) as [string, string, string]
+  const [templateSchema, namespace, versionTag] = process.argv.slice(5) as [string, string, string]
   const generator = (await import(`./template-schema/${templateSchema}.ts`)) as {
     default: (input: TemplateProps) => TemplateData
   }
@@ -306,8 +307,7 @@ export const steps: SCRIPT_STEPS = [
           '--setenv', 'LAKE_CACHE_DIR', '/work/.cache',
           '--ro-bind', path.join(sourceDir, 'lake-manifest.json'), '/work/lake-manifest.json',
           '--ro-bind', path.join(packageSetDir, 'lean-toolchain'), '/work/lean-toolchain',
-          // TODO: if we're *not* constructing a read-only template, this step isn't needed
-          '--ro-bind', path.join(packageSetDir, 'project', '.lake', 'packages'), '/work/.lake/packages',
+          ...(readOnlyDeps ? ['--ro-bind', path.join(packageSetDir, 'project', '.lake', 'packages'), '/work/.lake/packages'] : []),
         ]
 
       sandbox(['lake', 'build'], { args })
@@ -333,6 +333,7 @@ export const steps: SCRIPT_STEPS = [
         JSON.stringify({
           name: templateName,
           packageSet: manifestHash,
+          readOnlyDeps: readOnlyDeps,
           ...(templateDescription ? { description: templateDescription } : {}),
         }),
       )

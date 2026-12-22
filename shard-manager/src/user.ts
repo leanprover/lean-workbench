@@ -38,6 +38,7 @@ async function ensureMachineSettings(serverDataDir: string): Promise<void> {
           // Ignore Lake cache directory in project folders
           'files.exclude': { '.cache': true },
           'files.watcherExclude': { '.cache/**': true },
+          'files.readonlyFromPermissions': true,
         },
         null,
         2,
