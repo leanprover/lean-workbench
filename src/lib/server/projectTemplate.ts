@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { STANDARD_TOOLCHAIN_ID_RE, zTemplateId } from '@leanprover/workbench-shared'
-import { getScriptsDir, getTemplatesDir, makeTempBuildDir } from '@leanprover/workbench-shared/node'
+import { getScriptsDir, getTemplatesDir } from '@leanprover/workbench-shared/node'
 import z from 'zod'
 
 import { githubAPI } from './github'
@@ -68,30 +68,11 @@ export async function listTemplates(): Promise<TemplateInfo[]> {
   return result
 }
 
-// --- Template Schemas ---
-
-export const TEMPLATE_SCHEMA_IDS = ['basic', 'mathlib', 'cslib'] as const
-export type TemplateSchemaId = (typeof TEMPLATE_SCHEMA_IDS)[number]
-
-export const TEMPLATE_METADATA_FROM_SCHEMA: Record<TemplateSchemaId, (tag: string) => TemplateMetadata> = {
-  basic: tag => ({ name: `Lean ${tag}`, description: 'Minimal Lean project' }),
-  mathlib: tag => ({
-    name: `Lean ${tag} + Mathlib`,
-    description: 'Pre-built Mathlib dependency',
-    packageSet: `mathlib-${tag.replaceAll('.', '-')}`,
-  }),
-  cslib: tag => ({
-    name: `Lean ${tag} + CSLib`,
-    description: 'Pre-built CSLib dependency',
-    packageSet: `cslib-${tag.replaceAll('.', '-')}`,
-  }),
-}
-
 /**
  * Get the (always non-empty) list of templates that can be created
  * from a fully qualified toolchain (e.g. `leanprover/lean4:v4.32.0`).
  */
-export async function getAvailableTemplateSchemas(toolchain: string): Promise<TemplateSchemaId[]> {
+export async function getAvailableTemplateSchemas(toolchain: string): Promise<string[]> {
   const match = toolchain.match(STANDARD_TOOLCHAIN_ID_RE)
   if (!match) return ['basic'] as const
   const [_lean, type, tag] = match
@@ -106,33 +87,11 @@ export async function getAvailableTemplateSchemas(toolchain: string): Promise<Te
   return [['basic'] as const, isMathlibTag ? (['mathlib'] as const) : [], isCSLibTag ? (['cslib'] as const) : []].flat()
 }
 
-const BASIC_MAIN_LEAN = `module
-
-#check Nat.add_comm
-
-#eval show IO Unit from
-  IO.println "Hello, world!"
-`
-
-const MATHLIB_MAIN_LEAN = `module
-
-import Mathlib
-
-#check Nat.add_comm
-`
-
-const CSLIB_MAIN_LEAN = `module
-
-import Cslib
-
-#check Nat.add_comm
-`
-
 export const zTemplateCreation = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('schema'),
     toolchain: z.string().regex(STANDARD_TOOLCHAIN_ID_RE),
-    schema: z.enum(['basic', 'mathlib', 'cslib']),
+    schema: z.string(),
   }),
   z.object({
     type: z.literal('gitRepo'),
@@ -145,52 +104,23 @@ export const zTemplateCreation = z.discriminatedUnion('type', [
 type TemplateCreation = z.infer<typeof zTemplateCreation>
 
 /**
- * Given a toolchain of the form `<namespace>:<tag>`,
- * where `<tag>` exists as a Mathlib version,
- * spawn a tracked command for a basic Mathlib template (key 'create-template')
+ * Given a user's form responses,
+ * spawn a tracked command for creating a package set and template (key 'create-template')
  */
 export async function startTemplateCreation(props: TemplateCreation) {
-  const workDir = await makeTempBuildDir('create-template')
-  await fs.mkdir(path.join(workDir, 'build'))
-
-  let metadata: TemplateMetadata
-  let script: string
   let args: string[]
   switch (props.type) {
     case 'schema': {
-      const [_all, _namespace, tag] = props.toolchain.match(STANDARD_TOOLCHAIN_ID_RE)!
-      metadata = TEMPLATE_METADATA_FROM_SCHEMA[props.schema](tag!)
-      switch (props.schema) {
-        case 'basic':
-          await fs.writeFile(path.join(workDir, 'build', 'Main.lean'), BASIC_MAIN_LEAN)
-          script = 'create-basic.sh'
-          args = [workDir, `basic-${tag!.replaceAll('.', '-')}`, props.toolchain]
-          break
-        case 'mathlib':
-          await fs.writeFile(path.join(workDir, 'build', 'Main.lean'), MATHLIB_MAIN_LEAN)
-          script = 'create-tagged-lib.sh'
-          args = [workDir, `mathlib-${tag!.replaceAll('.', '-')}`, 'leanprover-community/mathlib4', 'mathlib', tag!]
-          break
-        case 'cslib':
-          await fs.writeFile(path.join(workDir, 'build', 'Main.lean'), CSLIB_MAIN_LEAN)
-          script = 'create-tagged-lib.sh'
-          args = [workDir, `cslib-${tag!.replaceAll('.', '-')}`, 'leanprover/cslib', 'cslib', tag!]
-          break
-      }
+      const [_all, namespace, tag] = props.toolchain.match(STANDARD_TOOLCHAIN_ID_RE)!
+      if (!/^[a-z-]*$/.test(props.schema)) throw new Error(`unexpected schema ${props.schema}`)
+      args = ['create-template', 'from-builtin', props.schema, namespace!, tag!]
       break
     }
     case 'gitRepo': {
-      metadata = { name: props.templateName }
-      script = 'run-ts.mjs'
-      args = ['create-gitrepo', workDir, props.templateId, props.gitRepo, props.gitRef]
+      args = ['create-template', 'from-git', props.templateId, props.templateName, props.gitRepo, props.gitRef]
     }
   }
 
-  await fs.writeFile(path.join(workDir, 'build', 'metadata.json'), JSON.stringify(metadata))
-  // Turbopack attempts to trace which files are actually needed for the project;
-  // this line generates a warning because both parts of the `path.join` are variables Turbopack can't resolve.
-  // If we set `output: 'standalone'` in next.config.json, this warning would be signalling that `scripts/` wouldn't be present in production.
-  // In our current configuration, it's safe to ignore.
-  const scriptPath = path.join(/*turbopackIgnore: true*/ getScriptsDir(), script)
+  const scriptPath = path.join(getScriptsDir(), 'run-ts.mjs')
   return startTrackedCommand('create-template', { kind: 'admin' }, scriptPath, args)
 }
