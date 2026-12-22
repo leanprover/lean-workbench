@@ -14,7 +14,7 @@ const zParams = z.object({
 })
 
 async function* generateProjectTgz(owner: { id: string }, projectId: string): AsyncGenerator<Uint8Array, void> {
-  const tar = spawn('tar', ['-czf', '-', '--exclude=./.lake', '.'], {
+  const tar = spawn('tar', ['-czf', '-', '--exclude=./.lake', '--exclude=./.cache', '.'], {
     stdio: ['ignore', 'pipe', 'inherit'],
     cwd: getProjectDir(owner, projectId),
   })
