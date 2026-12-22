@@ -115,6 +115,7 @@ model Project {
   updatedAt    DateTime             @default(now()) @updatedAt
   /// Which template the project was created from.
   template     String
+  readOnlyDeps Boolean
   isPublic     Boolean              @default(false)
   packageSets  ProjectPackageSet[]
   /// Artifacts built from this project and served from the publish origin.
