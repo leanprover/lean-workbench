@@ -24,7 +24,8 @@ export async function GET(req: Request, { params }: { params: Promise<Params> })
 
   const headers = { 'Cache-Control': 'no-store' }
   const session = await getUserSession()
-  if (!session) return new Response(`Not logged in. Reload the project page.`, { status: 401, headers })
+  if (!session || !session.user.confirmedAt)
+    return new Response(`Not logged in. Reload the project page.`, { status: 401, headers })
 
   const { userName, projectName, relPath: relPathSegs } = parsed.data
 

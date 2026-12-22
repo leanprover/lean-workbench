@@ -23,7 +23,7 @@ export function AvatarMenu() {
     return (
       <>
         {user.isAdmin && <span className='admin-badge'>admin</span>}
-        {isInSetup ? (
+        {isInSetup || !session.data.user.confirmedAt ? (
           <span className='avatar-btn'>
             <AvatarIcon user={user} />
           </span>

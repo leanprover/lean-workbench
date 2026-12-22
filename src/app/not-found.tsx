@@ -8,14 +8,19 @@ async function Return() {
   const session = await getUserSession()
   return (
     <p>
-      {session && (
+      {session?.user.confirmedAt && (
         <>
-          <Link href={`/${session.user.name}`}>Return to your profile</Link>.
+          <Link href={`/${session.user.name}`}>Return to your profile</Link>
+        </>
+      )}
+      {session && !session.user.confirmedAt && (
+        <>
+          <Link href={`/welcome`}>Finish setting up your account</Link>
         </>
       )}
       {!session && (
         <>
-          <Link href='/'>Return to the home page</Link>.
+          <Link href='/'>Return to the home page</Link>
         </>
       )}
     </p>

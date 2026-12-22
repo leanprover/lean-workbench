@@ -31,6 +31,7 @@ export function githubSignin() {
   return authClient.signIn.social({
     provider: 'github',
     callbackURL: callback,
+    newUserCallbackURL: '/welcome',
     additionalParams: { prompt: 'select_account' },
   })
 }
