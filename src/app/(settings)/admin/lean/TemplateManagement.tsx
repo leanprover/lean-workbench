@@ -167,6 +167,8 @@ function TemplateCreationForm(props: { installedToolchains: string[] }) {
             return { key, name: 'Mathlib template' }
           case 'cslib':
             return { key, name: 'CSLib template' }
+          default:
+            return { key, name: `Template ${key}` }
         }
       })
     },
