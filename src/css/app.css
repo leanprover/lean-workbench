@@ -801,3 +801,33 @@ main.login {
   justify-content: right;
   margin-top: 10px;
 }
+
+label.checkField {
+  display: grid;
+  grid-template-columns: min-content 1fr;
+  border: 1px solid #e4ebf3;
+  padding: 1em;
+  gap: 1em;
+  margin-block: 12px;
+  border-radius: 0.5rem;
+
+  &:has(input:not(:checked)):hover {
+    border-color: #90a4ae;
+  }
+
+  &:has(input:checked) {
+    border-color: #386ee0;
+  }
+}
+
+.buttonRow {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+}
+
+/* === Fallback text styling === */
+
+:where(p + p) {
+  margin-top: 1rem;
+}

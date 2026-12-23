@@ -23,6 +23,11 @@ export async function proxy(request: NextRequest) {
     const session = await getUserSession()
     if (session) {
       const url = request.nextUrl.clone()
+      if (!session.user.confirmedAt) {
+        url.pathname = `/welcome`
+        url.search = ''
+        return NextResponse.redirect(url)
+      }
       url.pathname = `/${session.user.name}`
       url.search = ''
       return NextResponse.redirect(url)
