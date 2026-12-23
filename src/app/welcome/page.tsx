@@ -33,7 +33,7 @@ export default async function WelcomePage() {
         </>
       }
     >
-      <WelcomeContents onboardingFlow={onboardingFlow} />
+      <WelcomeContents userId={auth.user.id} onboardingFlow={onboardingFlow} />
     </AppLayout>
   )
 }
