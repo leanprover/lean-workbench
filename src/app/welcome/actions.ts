@@ -1,5 +1,6 @@
 'use server'
 
+import { zUserId } from '@leanprover/workbench-shared'
 import { headers } from 'next/headers'
 import z from 'zod'
 
@@ -10,11 +11,12 @@ import { serverAction, submitAction } from '@/lib/server/util'
 import { type ActionResponse } from '@/lib/util'
 
 export const confirmUser = submitAction(
-  z.object({ accepted: z.boolean().default(false) }),
-  async ({ accepted }): Promise<ActionResponse<null>> => {
+  z.object({ accepted: z.boolean().default(false), userId: zUserId }),
+  async ({ accepted, userId }): Promise<ActionResponse<null>> => {
     const cfg = getConfig()
     const session = await getUserSession()
     if (!session) return { error: 'Not logged in' }
+    if (session.user.id !== userId) return { error: "You're signed in as a different user. Reload the page." }
 
     // If there are terms, you must accept them
     if ((cfg.onboarding?.privacy || cfg.onboarding?.terms) && !accepted) {
@@ -29,9 +31,10 @@ export const confirmUser = submitAction(
   },
 )
 
-export const abandonUser = serverAction(z.null(), async () => {
+export const abandonUser = serverAction(zUserId, async userId => {
   const session = await getUserSession()
   if (!session) return { error: 'Not logged in' }
+  if (session.user.id !== userId) return { error: "You're signed in as a different user. Reload the page." }
   if (session.user.confirmedAt) return { error: 'This method cannot be used to delete confirmed users.' }
 
   const { count } = await getDb().user.deleteMany({ where: { id: session.user.id, confirmedAt: null } })

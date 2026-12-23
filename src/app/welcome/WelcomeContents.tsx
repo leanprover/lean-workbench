@@ -11,7 +11,13 @@ import { type ServerConfig, type zMarkupText } from '@/lib/server/config'
 
 import { abandonUser, confirmUser } from './actions'
 
-export function WelcomeContents({ onboardingFlow }: { onboardingFlow: NonNullable<ServerConfig['onboarding']> }) {
+export function WelcomeContents({
+  userId,
+  onboardingFlow,
+}: {
+  userId: string
+  onboardingFlow: NonNullable<ServerConfig['onboarding']>
+}) {
   const reloadSession = useReloadSession()
 
   const [submitError, submitAction, submitPending] = useServerAction(confirmUser, () => reloadSession())
@@ -63,6 +69,7 @@ export function WelcomeContents({ onboardingFlow }: { onboardingFlow: NonNullabl
         </p>
       ))}
       <form action={submitAction}>
+        <input type='hidden' value={userId} name='userId' />
         {accept && (
           <label className='checkField'>
             <input type='checkbox' name='accepted' required />
@@ -73,7 +80,7 @@ export function WelcomeContents({ onboardingFlow }: { onboardingFlow: NonNullabl
           <Button type='submit' className='primary' isPending={pending}>
             Continue
           </Button>
-          <Button isPending={pending} onClick={() => startTransition(() => abandonAction(null))}>
+          <Button isPending={pending} onClick={() => startTransition(() => abandonAction(userId))}>
             Cancel
           </Button>
         </div>
