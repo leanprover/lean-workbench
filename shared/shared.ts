@@ -161,8 +161,8 @@ export const BWRAP_COLLAB_SOCK_PATH = `${BWRAP_COLLAB_SOCK_DIR}/${COLLAB_SOCKET_
 /** Pseudo-email for the admin user */
 export const adminEmail = 'admin@admin.localhost'
 
-/** Minimum password length for admin user */
-export const MIN_ADMIN_PASSWORD_LENGTH = 8
+/** Minimum password length for user accounts. */
+export const MIN_PASSWORD_LENGTH = 8
 
 /** Pseudo-email for dev user number `n`. */
 /* v8 ignore next */
