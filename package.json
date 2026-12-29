@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "workspaces": [
+    "agent-collab",
     "collab-server",
     "shard-manager",
     "shared",
