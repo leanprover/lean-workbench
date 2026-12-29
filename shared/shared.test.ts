@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, test, vi } from 'vitest'
 import z from 'zod'
 
-import { describeValue, errorStr, findSuitableLabelName, leanVersionCompare, toolchainHasModules } from './shared.ts'
+import {
+  describeValue,
+  errorStr,
+  findSuitableLabelName,
+  leanVersionCompare,
+  likeContainsPattern,
+  toolchainHasModules,
+} from './shared.ts'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -157,5 +164,18 @@ describe('errorStr', () => {
     expect(errorStr(z.array(z.number()).safeParse([1, 'b']).error)).toStrictEqual(
       `Invalid input: expected number, received string at index 1`,
     )
+  })
+})
+
+describe('likeContainsPattern', () => {
+  it('should leave ordinary characters alone', () => {
+    expect(likeContainsPattern('ab-c')).toBe('%ab-c%')
+  })
+
+  it('should escape LIKE wildcards and the escape character', () => {
+    expect(likeContainsPattern('a_b')).toBe('%a\\_b%')
+    expect(likeContainsPattern('%')).toBe('%\\%%')
+    expect(likeContainsPattern('\\')).toBe('%\\\\%')
+    expect(likeContainsPattern('_%\\_')).toBe('%\\_\\%\\\\\\_%')
   })
 })

@@ -7,6 +7,8 @@ import { getConfig } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
 import { requireProjectOwner, serverAction, submitAction } from '@/lib/server/util'
 
+import { findShareCandidates } from './findShareCandidates'
+
 const zShareTarget = z.object({
   userName: zUserName,
   projectName: zProjectName,
@@ -51,13 +53,7 @@ export const shareWithUser = submitAction(
 export async function searchUsers(raw: z.input<typeof zSearchUsers>) {
   const { userName, projectName, query } = zSearchUsers.parse(raw)
   const { owner, project } = await requireProjectOwner(userName, projectName)
-  // Prisma's `contains` is a SQLite `LIKE`, which is case-insensitive for ASCII.
-  return getDb().user.findMany({
-    where: { name: { contains: query }, id: { not: owner.id }, shares: { none: { projectId: project.id } } },
-    select: { id: true, name: true, displayName: true, image: true },
-    orderBy: { name: 'asc' },
-    take: 10,
-  })
+  return findShareCandidates(getDb(), query, owner.id, project.id)
 }
 
 const zSearchUsers = zShareTarget.extend({ query: z.string().min(2) })
