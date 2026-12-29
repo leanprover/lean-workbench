@@ -11,7 +11,7 @@ export default async function Unauthorized() {
   await io()
   const config = getConfig()
 
-  if (config.isSetupComplete) redirect('/login?admin=true')
+  if (config.isSetupComplete) redirect('/login?username=admin')
 
   // Note: if you change the admin password and get logged out before you
   // complete setup you will be forced to change the password *again*.

@@ -247,41 +247,67 @@ button.primary:hover {
   border-color: #1d4ed8;
 }
 
-/* === Landing Page === */
-.login-link {
-  display: inline-block;
-  margin-right: 10px;
-  padding: 10px 20px;
-  font-size: 14px;
-  background: #386ee0;
-  color: #fff;
-  text-decoration: none;
-  border: 0px;
-  border-radius: 0.5rem;
-  font-weight: 500;
-  transition: background 0.2s;
-}
-.login-link:hover {
-  background: #1d4ed8;
-}
-form.num-button {
-  display: inline-block;
-}
-form.num-button .login-link {
-  margin-right: 0;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border: 0px;
-}
-form.num-button input {
-  border-radius: 0.5rem;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  padding: 10px;
-  font-size: 14px;
-  border: 1px solid #386ee0;
-  width: 4em;
-  outline: none;
+/* === Sign-in Options === */
+.sign-in-options {
+  display: grid;
+  gap: 8px;
+  max-width: 310px;
+  margin: 0 auto;
+  text-align: center;
+
+  .login-link {
+    display: block;
+    width: 100%;
+    padding: 10px 20px;
+    font-size: 14px;
+    background: #386ee0;
+    color: #fff;
+    text-decoration: none;
+    border: 0px;
+    border-radius: 0.5rem;
+    font-weight: 500;
+    transition: background 0.2s;
+  }
+  .login-link:hover {
+    background: #1d4ed8;
+  }
+  form.num-button .login-link {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  form.num-button input {
+    border-radius: 0.5rem;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    padding: 10px;
+    font-size: 14px;
+    border: 1px solid #386ee0;
+    width: 4em;
+    outline: none;
+  }
+  .password-signin .react-aria-DisclosurePanel:not([hidden]) {
+    margin-top: 8px;
+    padding: 12px;
+    text-align: left;
+    background: #f5f7fa;
+    border: 1px solid #e4ebf3;
+    border-radius: 0.5rem;
+
+    form {
+      display: grid;
+      gap: 8px;
+
+      label {
+        display: grid;
+        gap: 4px;
+        font-size: 13px;
+      }
+
+      input {
+        width: 100%;
+      }
+    }
+  }
 }
 
 /* === Tracked Command Forms === */
@@ -749,10 +775,6 @@ main.login {
   }
   h2 {
     border-bottom: none;
-  }
-  .login-item {
-    width: 100%;
-    margin-block: 8px;
   }
 }
 

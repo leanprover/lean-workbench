@@ -158,11 +158,18 @@ export const BWRAP_COLLAB_DB_PATH = `${BWRAP_COLLAB_DATA_DIR}/collab.db`
 /** Collab-server socket path in the VSCode and collab-server bwraps. */
 export const BWRAP_COLLAB_SOCK_PATH = `${BWRAP_COLLAB_SOCK_DIR}/${COLLAB_SOCKET_FILENAME}`
 
+/** An email address whose domain is guaranteed to be invalid by RFC 2606. */
+export const invalidEmail = 'nonexistent@nonexistent.invalid'
+
 /** Pseudo-email for the admin user */
 export const adminEmail = 'admin@admin.localhost'
 
 /** Minimum password length for user accounts. */
 export const MIN_PASSWORD_LENGTH = 8
+
+export const zValidatePassword = z
+  .string('Password required')
+  .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
 
 /** Pseudo-email for dev user number `n`. */
 /* v8 ignore next */
@@ -172,7 +179,7 @@ export const devModeEmail = (n: number) => `dev${String(n)}@dev.localhost`
  * Dev password, used both as the password for the dev user,
  * and as the initAdminPassword in dev mode.
  */
-export const devModePassword = 'dev'
+export const devModePassword = 'devdevdev'
 
 /** Return a string that describes the JSON value */
 export function describeValue(value: unknown): string {
