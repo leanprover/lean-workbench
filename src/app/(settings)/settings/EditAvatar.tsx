@@ -5,16 +5,17 @@ import { Button, Menu, MenuItem, MenuTrigger, Popover } from 'react-aria-compone
 
 import { useReloadSession } from '@/lib/client/auth'
 import { useThrowToBoundary } from '@/lib/client/util'
-import { type User } from '@/lib/server/auth'
 import { type ActionResponse } from '@/lib/util'
 
 import { clearUserAvatar, setUserAvatarGitHub } from './actions'
 
+export type EditAvatarAction = 'clear' | 'fromGithub'
+
 interface EditAvatarProps {
-  user: User
+  action: EditAvatarAction
 }
 
-export function EditAvatar({ user }: EditAvatarProps) {
+export function EditAvatar({ action }: EditAvatarProps) {
   const [pending, startTransition] = useTransition()
   const reloadSession = useReloadSession()
   const reloadOrErr: (msg: string) => (res: ActionResponse<null>) => Promise<void> = msg => async res => {
@@ -33,7 +34,7 @@ export function EditAvatar({ user }: EditAvatarProps) {
       </Button>
       <Popover className='dropdown-popover' placement='end top' offset={4}>
         <Menu>
-          {user.image && (
+          {action === 'clear' && (
             <MenuItem
               onAction={() =>
                 startTransition(() =>
@@ -46,7 +47,7 @@ export function EditAvatar({ user }: EditAvatarProps) {
               Clear User Picture
             </MenuItem>
           )}
-          {!user.image && (
+          {action === 'fromGithub' && (
             <MenuItem
               onAction={() =>
                 startTransition(() =>
