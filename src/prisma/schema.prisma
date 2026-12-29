@@ -148,7 +148,7 @@ model Publication {
   @@map("publication")
 }
 
-/// Grants one user the same access to a project as its owner has to its files.
+/// Grants one user write access to a project's files.
 model ProjectShare {
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   projectId String
