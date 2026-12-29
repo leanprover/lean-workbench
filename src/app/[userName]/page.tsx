@@ -34,7 +34,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
 
   const db = getDb()
   const user = await db.user.findUnique({ where: { name: userName } })
-  if (!user) notFound()
+  if (!user || !user.confirmedAt) notFound()
 
   if (user.id !== viewerSession.user.id) {
     return <PublicProfile viewer={viewerSession.user} user={user} />

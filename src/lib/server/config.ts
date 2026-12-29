@@ -20,6 +20,21 @@ export const zGitHubAuthConfig = z.object({
 
 export type GitHubAuthConfig = z.infer<typeof zGitHubAuthConfig>
 
+export const zMarkupText = z.union([
+  z.string(),
+  z.object({
+    type: z.literal('link'),
+    href: z.url(),
+    text: z.string(),
+  }),
+  z.object({
+    type: z.literal('fragment'),
+    get contents() {
+      return z.array(zMarkupText)
+    },
+  }),
+])
+
 const zServerConfig = z.object({
   registrationMode: zRegistrationMode.default('open'),
   isSetupComplete: z.boolean(),
@@ -42,6 +57,17 @@ const zServerConfig = z.object({
   /** A pre-generated admin password,
    * changed immediately during initial setup. */
   initAdminPassword: z.string().length(24).optional(),
+  /** Onboarding flow: when present, the message is displayed to newly-created, unconfirmed users,
+   * giving them the opportunity to cancel (fully deleting their new user)
+   * or to confirm (accepting terms and privacy policy, if applicable).
+   * Only editable via config.json directly, not currently editable in admin menu. */
+  onboarding: z
+    .strictObject({
+      message: z.array(zMarkupText),
+      terms: z.url().optional(),
+      privacy: z.url().optional(),
+    })
+    .optional(),
 })
 
 /** Server configuration. Also stored on-disk in `$LEAN_WORKBENCH_DATA_DIR/config.json`. */
