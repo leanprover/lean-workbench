@@ -176,6 +176,12 @@ export function describeValue(value: unknown): string {
   return typeof value
 }
 
+/** A SQL LIKE pattern, for use with `ESCAPE '\'`,
+ * matching strings that contain {@link s} literally. */
+export function likeContainsPattern(s: string) {
+  return `%${s.replace(/[\\%_]/g, '\\$&')}%`
+}
+
 /**
  * User identity objects
  * Must match the pattern of the inferred Prisma `User` type.
