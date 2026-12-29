@@ -58,8 +58,10 @@ export const projectAccessSelect = {
   shares: { select: { userId: true } },
 } as const
 
-/** Whether {@link user} owns {@link project},
- * or (while sharing is enabled on this server) it is public or shared with them. */
+/** Whether {@link user} has write access to {@link project}.
+ * This is true if {@link user} owns {@link project},
+ * or if sharing is enabled on the server,
+ * and the project is public or has been shared with {@link user}. */
 export function canAccessProject(
   user: { id: string },
   project: { userId: string; isPublic: boolean; shares: { userId: string }[] },
