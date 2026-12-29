@@ -3,6 +3,8 @@ import fs from 'node:fs/promises'
 
 import type z from 'zod'
 
+import { USER_GID, USER_UID } from './bwrap.ts'
+
 interface ScriptExeOptions {
   cwd?: string
   /** Child stdio configuration.
@@ -56,18 +58,27 @@ export async function readJson<T>(
 export type SCRIPT_STEPS = { title?: string; go: () => void | Promise<void> }[]
 
 /**
- * Throws an error if the path exists but isn't a directory
+ * Throws an error if the path doesn't exist, or exists but is not a normal file
  */
-export async function assertIsDir(path: string) {
-  let stat
-  try {
-    stat = await fs.lstat(path)
-  } catch {
-    // lstat failed, does not exist
-    return
+export async function assertRealFile(path: string, msg?: string) {
+  const stat = await fs.lstat(path).catch(() => undefined)
+  if (!stat?.isFile()) {
+    throw new Error(msg ?? `'${path}' is not a normal file`)
   }
+}
 
-  if (!stat.isDirectory()) {
-    throw new Error(`'${path}' is not a directory`)
+/**
+ * Throws an error if the path doesn't exist, or exists but is not a normal directory
+ */
+export async function assertRealDir(path: string, msg?: string) {
+  const stat = await fs.lstat(path).catch(() => undefined)
+  if (!stat?.isDirectory()) {
+    throw new Error(msg ?? `'${path}' is not a directory`)
   }
+}
+
+/** Make a directory and chown to USER_UID:USER_GID. */
+export async function mkUserDir(path: string) {
+  await fs.mkdir(path)
+  await fs.chown(path, USER_UID, USER_GID)
 }
