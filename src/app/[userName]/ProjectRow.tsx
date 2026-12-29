@@ -96,7 +96,7 @@ export function ProjectRow({
               </span>
             </>
           )}
-          {isShared && (
+          {!isPublic && isShared && (
             <>
               {' '}
               <span role='img' aria-label={sharedDescription} title={sharedDescription} style={{ cursor: 'default' }}>
