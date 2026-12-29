@@ -4,6 +4,7 @@ import path from 'node:path'
 import { type BaseProject, bwrapProjectDir, errorStr } from '@leanprover/workbench-shared'
 import {
   execFileAsync,
+  existsAsync,
   getPackageSetsDir,
   getProjectDir,
   getUserRootDir,
@@ -49,8 +50,8 @@ export class ProjectMountHandle implements AsyncDisposable {
  *   and each package as a read-only lower layer.
  *  `bwrap` arguments bind the merged (overlayfs) directory.
  *   - Package contents are expected to live on the host
- *     at `<packageSetDir>/<pkg>/.lake/packages/<pkg>`,
- *     so that mounting `<packageSetDir>/<pkg>` at the project root
+ *     at `<packageSetDir>/project/.lake/packages/<pkg>`,
+ *     so that mounting `<packageSetDir>/project` at the project root
  *     merges into the correct location in the overlay.
  *
  * Note: since mountpoints cannot be removed from within the sandbox,
@@ -80,16 +81,26 @@ export async function buildProjectMount(
   const lowerDirs: string[] = []
   for (const packageSet of packageSets) {
     const pkgSetDir = path.join(getPackageSetsDir(), packageSet)
-    const packagesFile = path.join(pkgSetDir, 'packages.txt')
-    let packages: string[]
-    try {
-      packages = (await fs.readFile(packagesFile, 'utf-8')).split('\n').filter(Boolean)
-    } catch {
-      console.error(`[buildProjectMount] Failed to read ${packagesFile}`)
-      continue
+    if (!(await existsAsync(pkgSetDir))) {
+      console.error(`[buildProjectMount] Package set ${packageSet} does not exist`)
+    } else {
+      const packagesFile = path.join(pkgSetDir, 'packages.txt')
+      if (await existsAsync(packagesFile)) {
+        // Fallback to previous directory structure for package sets
+        let packages: string[]
+        try {
+          packages = (await fs.readFile(packagesFile, 'utf-8')).split('\n').filter(Boolean)
+        } catch {
+          console.error(`[buildProjectMount] Failed to read ${packagesFile}`)
+          continue
+        }
+        for (const pkg of packages) lowerDirs.push(path.join(pkgSetDir, pkg))
+      } else {
+        lowerDirs.push(path.join(getPackageSetsDir(), packageSet, 'project'))
+      }
     }
-    for (const pkg of packages) lowerDirs.push(path.join(pkgSetDir, pkg))
   }
+  if (lowerDirs.length === 0 && project.readOnlyDeps) throw new Error(`Read-only project has no valid package sets`)
 
   const sandboxProjectDir = bwrapProjectDir(project.name)
   if (lowerDirs.length === 0) return new ProjectMountHandle(['--bind', projectDir, sandboxProjectDir])
@@ -105,11 +116,39 @@ export async function buildProjectMount(
   // regardless of whether or not the host sees the container's root user as admin
   const options = `lowerdir=${lowerDirs.join(':')},upperdir=${projectDir},workdir=${workDir},userxattr`
   await execFileAsync('mount', ['--types', 'overlay', 'overlay', '--options', options, mergedDir])
-  const handle = new ProjectMountHandle(['--bind', mergedDir, sandboxProjectDir], { mergedDir, workDir })
-  // overlayfs silently falls back to a read-only mount if it can't set up its work directory
-  // (e.g. when `workDir`'s filesystem doesn't support being an overlayfs upper layer).
+
+  // The read-only status of dependencies is enforced with mounts
+  const readOnlyBindArgs = (...file: string[]) =>
+    project.readOnlyDeps ? ['--ro-bind', path.join(mergedDir, ...file), path.join(sandboxProjectDir, ...file)] : []
+  const bindArgs = [
+    ['--bind', mergedDir, sandboxProjectDir],
+    readOnlyBindArgs('lean-toolchain'),
+    readOnlyBindArgs('lake-manifest.json'),
+    readOnlyBindArgs('.lake', 'packages'),
+  ].flat()
+  const handle = new ProjectMountHandle(bindArgs, { mergedDir, workDir })
+
   try {
+    // overlayfs silently falls back to a read-only mount if it can't set up its work directory
+    // (e.g. when `workDir`'s filesystem doesn't support being an overlayfs upper layer).
     await fs.access(mergedDir, fs.constants.W_OK)
+
+    // Setting overlay files read-only communicates their status to the user
+    // Resetting file metadata breaks sharing, so we don't want to do this for the `.lake/package` directory
+    if (project.readOnlyDeps) {
+      const chmod = async (file: string) => {
+        const stat = await fs.lstat(path.join(mergedDir, file)).catch(() => undefined)
+        if (stat?.isFile()) {
+          await fs.chmod(path.join(mergedDir, file), 0o400)
+        }
+      }
+
+      await chmod('lean-toolchain')
+      await chmod('lake-manifest.json')
+      // Lakefiles don't *need* to be bind-mounted, but read-only permissions are a good signal
+      await chmod('lakefile.toml')
+      await chmod('lakefile.lean')
+    }
   } catch (err) {
     await handle[Symbol.asyncDispose]()
     throw new Error(`Overlayfs at '${mergedDir}' is not writable. Inspect the Linux kernel log.\n${errorStr(err)}`)

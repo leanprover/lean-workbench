@@ -127,7 +127,9 @@ FROM runner-base AS runner-dev
 
 # Tools for debugging and interactive development
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends htop strace mg nano vim-tiny \
+    && apt-get install -y --no-install-recommends htop strace \
+        mg nano vim-tiny \
+        sqlite3 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder-base /app /app

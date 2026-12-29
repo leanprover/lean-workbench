@@ -167,6 +167,10 @@ function TemplateCreationForm(props: { installedToolchains: string[] }) {
             return { key, name: 'Mathlib template' }
           case 'cslib':
             return { key, name: 'CSLib template' }
+          case 'verso-manual':
+            return { key, name: 'Verso manual' }
+          default:
+            return { key, name: `Template ${key}` }
         }
       })
     },
@@ -210,6 +214,9 @@ function TemplateCreationForm(props: { installedToolchains: string[] }) {
               ))}
             </select>
           </label>
+          <label>
+            Read-only dependencies: <input type='checkbox' name='readOnlyDepsSchema'></input>
+          </label>
         </TabPanel>
         <TabPanel id='gitRepo' shouldForceMount>
           <label>
@@ -223,6 +230,9 @@ function TemplateCreationForm(props: { installedToolchains: string[] }) {
           </label>
           <label>
             Template name: <input type='text' name='templateName' placeholder='e.g. My Simple Template' />
+          </label>
+          <label>
+            Read-only dependencies: <input type='checkbox' name='readOnlyDepsGit'></input>
           </label>
         </TabPanel>
       </TabPanels>

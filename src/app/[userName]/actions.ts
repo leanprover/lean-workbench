@@ -18,7 +18,7 @@ import z from 'zod'
 import { requireAuth } from '@/lib/server/auth'
 import { getConfig } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
-import { readTemplateMetadata } from '@/lib/server/projectTemplate'
+import { readTemplateMetadata, zTemplateMetadata } from '@/lib/server/projectTemplate'
 import { deletePublications } from '@/lib/server/publish'
 import { serverAction, submitAction } from '@/lib/server/util'
 import { type ActionResponse } from '@/lib/util'
@@ -49,11 +49,8 @@ export const createProject = submitAction(
 
     // Validate template exists
     const { packageSet } = await readTemplateMetadata(template)
-    if (packageSet) {
-      const packagesFile = path.join(getPackageSetsDir(), packageSet, 'packages.txt')
-      if (!(await existsAsync(packagesFile))) {
-        throw new Error(`Package set "${packageSet}" not found. Run seed-volume.sh first.`)
-      }
+    if (packageSet && !(await existsAsync(path.join(getPackageSetsDir(), packageSet)))) {
+      throw new Error(`Package set "${packageSet}" not found`)
     }
 
     // Check for duplicate
@@ -70,6 +67,9 @@ export const createProject = submitAction(
     const templateDir = path.join(getTemplatesDir(), template)
     // Copy template directory except for metadata.json
     await fs.cp(templateDir, workspace, { recursive: true, verbatimSymlinks: true })
+    const metadata = zTemplateMetadata.parse(
+      JSON.parse(await fs.readFile(path.join(workspace, 'metadata.json'), { encoding: 'utf-8' })),
+    )
     await fs.rm(path.join(workspace, 'metadata.json'), { force: true })
     await chownTree(workspace)
 
@@ -80,6 +80,7 @@ export const createProject = submitAction(
         userId: user.id,
         name,
         template,
+        readOnlyDeps: metadata.readOnlyDeps,
       },
       select: { id: true, name: true, isPublic: true, template: true, createdAt: true },
     })

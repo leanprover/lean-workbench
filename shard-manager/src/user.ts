@@ -35,6 +35,10 @@ async function ensureMachineSettings(serverDataDir: string): Promise<void> {
           'files.autoSave': 'off',
           // We run code-server with --disable-proxy, so accessing forwarded ports just 403s
           'remote.autoForwardPorts': false,
+          // Ignore Lake cache directory in project folders
+          'files.exclude': { '.cache': true },
+          'files.watcherExclude': { '.cache/**': true },
+          'files.readonlyFromPermissions': true,
         },
         null,
         2,
