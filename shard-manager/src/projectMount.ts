@@ -4,6 +4,7 @@ import path from 'node:path'
 import { type BaseProject, bwrapProjectDir, errorStr } from '@leanprover/workbench-shared'
 import {
   execFileAsync,
+  existsAsync,
   getPackageSetsDir,
   getProjectDir,
   getUserRootDir,
@@ -49,8 +50,8 @@ export class ProjectMountHandle implements AsyncDisposable {
  *   and each package as a read-only lower layer.
  *  `bwrap` arguments bind the merged (overlayfs) directory.
  *   - Package contents are expected to live on the host
- *     at `<packageSetDir>/<pkg>/.lake/packages/<pkg>`,
- *     so that mounting `<packageSetDir>/<pkg>` at the project root
+ *     at `<packageSetDir>/project/.lake/packages/<pkg>`,
+ *     so that mounting `<packageSetDir>/project` at the project root
  *     merges into the correct location in the overlay.
  *
  * Note: since mountpoints cannot be removed from within the sandbox,
@@ -80,15 +81,24 @@ export async function buildProjectMount(
   const lowerDirs: string[] = []
   for (const packageSet of packageSets) {
     const pkgSetDir = path.join(getPackageSetsDir(), packageSet)
-    const packagesFile = path.join(pkgSetDir, 'packages.txt')
-    let packages: string[]
-    try {
-      packages = (await fs.readFile(packagesFile, 'utf-8')).split('\n').filter(Boolean)
-    } catch {
-      console.error(`[buildProjectMount] Failed to read ${packagesFile}`)
-      continue
+    if (!(await existsAsync(pkgSetDir))) {
+      console.error(`[buildProjectMount] Package set ${packageSet} does not exist`)
+    } else {
+      const packagesFile = path.join(pkgSetDir, 'packages.txt')
+      if (await existsAsync(packagesFile)) {
+        // Fallback to previous directory structure for package sets
+        let packages: string[]
+        try {
+          packages = (await fs.readFile(packagesFile, 'utf-8')).split('\n').filter(Boolean)
+        } catch {
+          console.error(`[buildProjectMount] Failed to read ${packagesFile}`)
+          continue
+        }
+        for (const pkg of packages) lowerDirs.push(path.join(pkgSetDir, pkg))
+      } else {
+        lowerDirs.push(path.join(getPackageSetsDir(), packageSet, 'project'))
+      }
     }
-    for (const pkg of packages) lowerDirs.push(path.join(pkgSetDir, pkg))
   }
 
   const sandboxProjectDir = bwrapProjectDir(project.name)

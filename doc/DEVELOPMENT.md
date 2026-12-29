@@ -178,12 +178,11 @@ and `~/.lean-workbench/data/` (directory on host system) for `install.sh` deploy
       leanprover--lean4---v4.X.Y/
 
   package-sets/                 Pre-built shared dependencies (admin-managed)
-    mathlib-v4.X.Y/
-      mathlib/
-        .lake/packages/mathlib/   Source + compiled .oleans
-      batteries/
-        .lake/packages/batteries/
-      packages.txt              List of included packages
+    <hash>/                     Package sets are the hash of the toolchain + lake-manifest
+      lean-toolchain            Toolchain used to create package set
+      lake-manifest.json        Manifest used to create package set
+      project/
+        .lake/packages          Source + compiled .oleans
 
   templates/                    Project templates (discovered at runtime)
     hello/
@@ -193,7 +192,7 @@ and `~/.lean-workbench/data/` (directory on host system) for `install.sh` deploy
       lakefile.toml
       Main.lean
     mathlib-v4-X-Y/             (see `TEMPLATE_ID_RE` in `shared/shared.ts`)
-      metadata.json             { "name": "...", "packageSet": "mathlib-v4.X.Y" }
+      metadata.json             { "name": "...", "packageSet": "..." }
       lean-toolchain
       lakefile.toml
       lake-manifest.json
@@ -204,7 +203,7 @@ and `~/.lean-workbench/data/` (directory on host system) for `install.sh` deploy
       index.html
 
   tmp-build/
-    create-template-XXUIDXX/     Scratch space for one run of a tracked command
+    create-XXUIDXX/             Scratch space for one run of a tracked command
                                 (see `makeTempBuildDir` in `shared/node/index.ts`)
     publish-<project-uuid>-<kind>-XXUIDXX/
                                 Scratch space for one publication build
