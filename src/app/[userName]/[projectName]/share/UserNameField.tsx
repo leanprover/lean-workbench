@@ -2,9 +2,9 @@
 
 import { useContext, useEffect } from 'react'
 import { ComboBox, ComboBoxStateContext, Input, ListBox, ListBoxItem, Popover } from 'react-aria-components'
+import useSWR from 'swr'
 
 import { AvatarIcon } from '@/app/components/AvatarIcon'
-import { useThrowingSWR } from '@/lib/client/util'
 
 import { searchUsers } from './actions'
 
@@ -26,12 +26,13 @@ interface UserNameFieldProps {
 export function UserNameField({ userName, projectName, value, onChange, isDisabled }: UserNameFieldProps) {
   const query = value.trim()
   const searching = query.length >= MIN_QUERY_LENGTH
-  const { data } = useThrowingSWR(
+  const { data, error } = useSWR<Match[], unknown>(
     searching ? ['share-user-search', userName, projectName, query] : null,
     () => searchUsers({ userName, projectName, query }),
     { keepPreviousData: true },
   )
-  const matches = (searching && data) || []
+  // Suggestions are optional (any username can be typed), so a failed search just shows none.
+  const matches = (searching && !error && data) || []
 
   return (
     <ComboBox
