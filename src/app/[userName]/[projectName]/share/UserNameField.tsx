@@ -1,7 +1,6 @@
 'use client'
 
-import { useContext, useEffect } from 'react'
-import { ComboBox, ComboBoxStateContext, Input, ListBox, ListBoxItem, Popover } from 'react-aria-components'
+import { ComboBox, Input, ListBox, ListBoxItem, Popover } from 'react-aria-components'
 import useSWR from 'swr'
 
 import { AvatarIcon } from '@/app/components/AvatarIcon'
@@ -31,13 +30,17 @@ export function UserNameField({ userName, projectName, value, onChange, isDisabl
   const query = value.trim()
   // Server actions run one at a time, so searching on every keystroke would delay other actions.
   const searchQuery = useDebounced(query, SEARCH_DELAY_MS)
-  const { data, error } = useSWR<Match[], unknown>(
+  const { data, error, isValidating } = useSWR<Match[], unknown>(
     searchQuery.length >= MIN_QUERY_LENGTH ? ['share-user-search', userName, projectName, searchQuery] : null,
     () => searchUsers({ userName, projectName, query: searchQuery }),
     { keepPreviousData: true },
   )
+  const longEnough = query.length >= MIN_QUERY_LENGTH
+  // Results may be for an earlier query; keep only those that still match what's typed.
   // Suggestions are optional (any username can be typed), so a failed search just shows none.
-  const matches = (query.length >= MIN_QUERY_LENGTH && !error && data) || []
+  const matches =
+    (longEnough && !error && data?.filter(user => user.name.toLowerCase().includes(query.toLowerCase()))) || []
+  const searching = searchQuery !== query || isValidating
 
   return (
     <ComboBox
@@ -49,13 +52,22 @@ export function UserNameField({ userName, projectName, value, onChange, isDisabl
       allowsCustomValue
       isRequired
       isDisabled={isDisabled}
+      // Open as soon as the query is long enough, showing a spinner until results arrive.
+      allowsEmptyCollection={longEnough}
       style={{ overflowX: 'visible', textBox: 'normal' }}
     >
       <Input placeholder='Username' style={{ width: '100%' }} />
-      <OpenOnMatches matches={matches} />
       <Popover className='dropdown-popover' placement='bottom start' style={{ width: 'var(--trigger-width)' }}>
         {/* Items are cached until `items` changes; `query` must also re-render their highlighting. */}
-        <ListBox className='user-options' dependencies={[query]}>
+        <ListBox
+          className='user-options'
+          dependencies={[query]}
+          renderEmptyState={() => (
+            <div className='user-options-empty'>
+              {searching ? <span className='command-spinner' aria-label='Searching' /> : 'No matching users'}
+            </div>
+          )}
+        >
           {(user: Match) => (
             <ListBoxItem id={user.name} textValue={user.name}>
               <AvatarIcon user={user} size={20} />
@@ -71,20 +83,7 @@ export function UserNameField({ userName, projectName, value, onChange, isDisabl
   )
 }
 
-/** Open the suggestions when matches arrive.
- * `ComboBox` itself only opens when the input changes,
- * which is before the matches for the new input have loaded. */
-function OpenOnMatches({ matches }: { matches: Match[] }) {
-  const state = useContext(ComboBoxStateContext)
-  useEffect(() => {
-    if (matches.length > 0 && state?.isFocused && !state.isOpen) state.open()
-    // Only when new matches arrive, so that dismissing the suggestions keeps them closed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matches])
-  return null
-}
-
-/** {@link text} with the first case-insensitive occurrence of {@link query} in bold. */
+/** {@link text} with the first case-insensitive occurrence of {@link query} underlined. */
 function Highlighted({ text, query }: { text: string; query: string }) {
   const start = text.toLowerCase().indexOf(query.toLowerCase())
   if (start < 0) return text
