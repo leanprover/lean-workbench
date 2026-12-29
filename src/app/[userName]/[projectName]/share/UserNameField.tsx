@@ -49,16 +49,15 @@ export function UserNameField({ userName, projectName, value, onChange, isDisabl
       <Input placeholder='Username' style={{ width: '100%' }} />
       <OpenOnMatches matches={matches} />
       <Popover className='dropdown-popover' placement='bottom start' style={{ width: 'var(--trigger-width)' }}>
-        <ListBox className='user-options'>
+        {/* Items are cached until `items` changes; `query` must also re-render their highlighting. */}
+        <ListBox className='user-options' dependencies={[query]}>
           {(user: Match) => (
             <ListBoxItem id={user.name} textValue={user.name}>
               <AvatarIcon user={user} size={20} />
-              {user.displayName ?? <Highlighted text={user.name} query={query} />}
-              {user.displayName && (
-                <code>
-                  <Highlighted text={user.name} query={query} />
-                </code>
-              )}
+              {user.displayName}
+              <code>
+                <Highlighted text={user.name} query={query} />
+              </code>
             </ListBoxItem>
           )}
         </ListBox>
@@ -85,11 +84,12 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   const start = text.toLowerCase().indexOf(query.toLowerCase())
   if (start < 0) return text
   const end = start + query.length
+  // A single element, so that a flex parent doesn't put gaps between the pieces.
   return (
-    <>
+    <span>
       {text.slice(0, start)}
-      <b>{text.slice(start, end)}</b>
+      <u>{text.slice(start, end)}</u>
       {text.slice(end)}
-    </>
+    </span>
   )
 }
