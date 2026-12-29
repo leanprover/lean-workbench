@@ -252,9 +252,13 @@ export class VscodeServerHandle implements AsyncDisposable {
             },
             project: {
               name: this.project.name,
+              id: this.project.id,
               owner: {
                 name: this.owner.name,
               },
+            },
+            perspective: {
+              id: this.perspectiveId,
             },
             syncPatterns: [path.join(sandboxProjectDir, '**', '*')],
           }
