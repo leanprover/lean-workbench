@@ -1,7 +1,7 @@
 import 'client-only'
 
 import { unknownAsError } from '@leanprover/workbench-shared'
-import { useActionState, useState } from 'react'
+import { useActionState, useEffect, useState } from 'react'
 import useSWR, { type Key, type SWRConfiguration, type SWRResponse } from 'swr'
 
 import { type ActionResponse } from '@/lib/util'
@@ -79,4 +79,14 @@ export function useThrowingSWR<T>(key: Key, fetcher: () => Promise<T>, config?: 
   }
   if (result.data === undefined) return { ...result, data: fallbackData }
   return result
+}
+
+/** {@link value}, but only updated once it has stayed unchanged for {@link ms}. */
+export function useDebounced<T>(value: T, ms: number): T {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), ms)
+    return () => clearTimeout(timer)
+  }, [value, ms])
+  return debounced
 }

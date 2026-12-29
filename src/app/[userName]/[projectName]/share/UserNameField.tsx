@@ -5,11 +5,15 @@ import { ComboBox, ComboBoxStateContext, Input, ListBox, ListBoxItem, Popover } 
 import useSWR from 'swr'
 
 import { AvatarIcon } from '@/app/components/AvatarIcon'
+import { useDebounced } from '@/lib/client/util'
 
 import { searchUsers } from './actions'
 
 /** Shortest input for which matching usernames are suggested. */
 const MIN_QUERY_LENGTH = 2
+
+/** How long typing must pause before suggestions are fetched. */
+const SEARCH_DELAY_MS = 250
 
 type Match = Awaited<ReturnType<typeof searchUsers>>[number]
 
@@ -25,14 +29,15 @@ interface UserNameFieldProps {
  * that suggests users the project could be shared with. */
 export function UserNameField({ userName, projectName, value, onChange, isDisabled }: UserNameFieldProps) {
   const query = value.trim()
-  const searching = query.length >= MIN_QUERY_LENGTH
+  // Server actions run one at a time, so searching on every keystroke would delay other actions.
+  const searchQuery = useDebounced(query, SEARCH_DELAY_MS)
   const { data, error } = useSWR<Match[], unknown>(
-    searching ? ['share-user-search', userName, projectName, query] : null,
-    () => searchUsers({ userName, projectName, query }),
+    searchQuery.length >= MIN_QUERY_LENGTH ? ['share-user-search', userName, projectName, searchQuery] : null,
+    () => searchUsers({ userName, projectName, query: searchQuery }),
     { keepPreviousData: true },
   )
   // Suggestions are optional (any username can be typed), so a failed search just shows none.
-  const matches = (searching && !error && data) || []
+  const matches = (query.length >= MIN_QUERY_LENGTH && !error && data) || []
 
   return (
     <ComboBox
