@@ -39,7 +39,6 @@ export function SignInOptions() {
         </Button>
         <DisclosurePanel>
           <form
-            action={passwordLoginAction}
             // Prevent form reset without resorting to fully-controlled components:
             // https://github.com/react/react/issues/29034#issuecomment-2873390387
             onSubmit={event => {
