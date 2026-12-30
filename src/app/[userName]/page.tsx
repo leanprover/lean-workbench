@@ -50,6 +50,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
             id: true,
             name: true,
             isPublic: true,
+            _count: { select: { shares: true } },
             createdAt: true,
             perspectives: { where: { viewerId: user.id }, select: { lastAccessed: true } },
           },
@@ -62,13 +63,20 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
           canPublish: canPublishHere && (await hasPublishManifest(getProjectDir(user, p.id))),
         })),
     ),
+    // Construct a list of suggested other projects.
+    // Require:
+    // - that they have been previously visited (prevents ability to spam users by sharing)
+    // - that they are currently accessible
     db.projectPerspective.findMany({
       where: {
         viewerId: user.id,
-        project: { userId: { not: user.id }, isPublic: true },
+        lastAccessed: { not: null },
+        project: {
+          userId: { not: user.id },
+          OR: [{ isPublic: true }, { shares: { some: { userId: user.id } } }],
+        },
       },
       select: {
-        projectId: true,
         lastAccessed: true,
         project: { select: { id: true, name: true, createdAt: true, user: { select: { name: true } } } },
       },
@@ -87,12 +95,13 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
             <p className='empty'>No projects yet.{templates.length > 0 && ' Create one below.'}</p>
           )}
           <ul className='action-list'>
-            {userProjects.map(({ id, name, isPublic, canPublish, createdAt, perspectives }) => (
+            {userProjects.map(({ id, name, isPublic, _count, canPublish, createdAt, perspectives }) => (
               <li key={id}>
                 <ProjectRow
                   projectId={id}
                   name={name}
                   isPublic={isPublic}
+                  isShared={_count.shares > 0}
                   username={user.name}
                   canPublish={canPublish}
                   createdAt={createdAt}
@@ -112,7 +121,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
         </section>
         {otherProjects.length > 0 && cfg.isPublicProjectSharingEnabled && (
           <section>
-            <h2>Projects you’ve accessed</h2>
+            <h2>Other projects</h2>
             <ul className='action-list'>
               {otherProjects.map(({ project, lastAccessed }) => (
                 <li key={project.id}>
