@@ -38,14 +38,18 @@ export const steps: SCRIPT_STEPS = [
           title: 'Creating toolchain .ilean.mmap files',
           async go() {
             const toolchainLibDir = exe(elan, ['run', toolchain, 'lean', '--print-libdir'], { stdio: 'capture' }).trim()
-            exe(elan, [
-              'run',
-              toolchain,
-              'lean',
-              '--run',
-              path.join(getScriptsDir(), 'write-ilean-mmap.lean'),
-              toolchainLibDir,
-            ])
+            try {
+              exe(elan, [
+                'run',
+                toolchain,
+                'lean',
+                '--run',
+                path.join(getScriptsDir(), 'write-ilean-mmap.lean'),
+                toolchainLibDir,
+              ])
+            } catch (e) {
+              console.error(`\x1b[1;31mWarning: failed to create .ilean.mmap files for toolchain ${toolchain}\x1b[0m`)
+            }
           },
         },
       ]),

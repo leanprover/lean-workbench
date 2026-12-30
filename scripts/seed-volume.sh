@@ -52,7 +52,7 @@ if (( INSTALL_TOOLCHAIN )); then
   echo "[[ progress $STEP/$TOTAL Installing latest toolchain ]]"
   "$ELAN_HOME/bin/elan" install stable
   TOOLCHAIN_LIBDIR=$("$ELAN_HOME/bin/elan" run stable lean --print-libdir)
-  "$ELAN_HOME/bin/elan" run stable lean --run "$SCRIPT_DIR/write-ilean-mmap.lean" "$TOOLCHAIN_LIBDIR"
+  "$ELAN_HOME/bin/elan" run stable lean --run "$SCRIPT_DIR/write-ilean-mmap.lean" "$TOOLCHAIN_LIBDIR" || printf "\033[1;31mWarning: failed to create .ilean.mmap files for toolchain\033[0m\n" >&2
 fi
 
 # -----
