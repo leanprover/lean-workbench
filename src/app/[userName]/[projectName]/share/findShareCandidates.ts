@@ -12,6 +12,7 @@ export function findShareCandidates(db: PrismaClient, query: string, ownerId: st
     WHERE name LIKE ${likeContainsPattern(query)} ESCAPE '\\'
       AND id != ${ownerId}
       AND id NOT IN (SELECT userId FROM project_share WHERE projectId = ${projectId})
+      AND confirmedAt IS NOT NULL
     ORDER BY name
     LIMIT 10`
 }
