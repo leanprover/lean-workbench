@@ -281,7 +281,7 @@ export async function addCredentialUser(name: string, email: string, password: s
   const hashedPassword = await hashPassword(password)
   const now = new Date()
   const createdUser = await db.$transaction(tx =>
-    addCredentialUserInTx(tx, { name, email, isAdmin, confirmedAt: now, hashedPassword })
+    addCredentialUserInTx(tx, { name, email, isAdmin, confirmedAt: now, hashedPassword }),
   )
 
   return !!createdUser
