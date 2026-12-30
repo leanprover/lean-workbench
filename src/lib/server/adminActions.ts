@@ -1,6 +1,7 @@
 'use server'
 
 import { execFileSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 
 import {
@@ -9,6 +10,7 @@ import {
   LEAN_BETA_VERSION_RE,
   LEAN_NIGHTLY_VERSION_RE,
   LEAN_STABLE_VERSION_RE,
+  zInviteCode,
   zProjectId,
   zTemplateId,
   zUserId,
@@ -249,6 +251,40 @@ export const removeAllowedUser = serverAction(zRemoveAllowedUser, async ({ userN
   await getDb().allowedGitHubUser.delete({
     where: { githubUsername: userName },
   })
+  return { ok: undefined }
+})
+
+// --- Invite links ---
+
+const zCreateInviteLink = z.object({
+  expiresAfter: z
+    .int('Expiration must be a whole number of minutes')
+    .min(1, 'Expiration must be at least 1 minute')
+    .optional(),
+  maxUses: z.int('Max uses must be a whole number').min(1, 'Max uses must be at least 1').optional(),
+})
+
+export const createInviteLink = submitAction(
+  zCreateInviteLink,
+  async ({ expiresAfter, maxUses }): Promise<ActionResponse<{ code: string }>> => {
+    const session = await requireAdmin()
+    const expiresAt = expiresAfter !== undefined ? new Date(Date.now() + expiresAfter * 60_000) : null
+
+    const code = crypto.randomBytes(8).toString('hex').slice(0, 15)
+    await getDb().inviteCode.create({
+      data: { code, createdById: session.user.id, maxUses: maxUses ?? null, expiresAt },
+    })
+    return { ok: { code } }
+  },
+)
+
+const zDeactivateInviteLink = z.object({
+  code: zInviteCode,
+})
+
+export const deactivateInviteLink = serverAction(zDeactivateInviteLink, async ({ code }) => {
+  await requireAdmin()
+  await getDb().inviteCode.deleteMany({ where: { code } })
   return { ok: undefined }
 })
 
