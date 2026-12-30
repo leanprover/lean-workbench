@@ -7,7 +7,7 @@ import z from 'zod'
 
 import { ErrorBox } from '@/app/components/ErrorBox'
 import { requireAuth } from '@/lib/server/auth'
-import { getConfig, isPublishingEnabled } from '@/lib/server/config'
+import { getConfig, isAppViewsEnabled, isPublishingEnabled } from '@/lib/server/config'
 import { ensurePerspective, mintPerspectiveToken, perspectiveAppOrigin } from '@/lib/server/perspective'
 import { publicationUrl } from '@/lib/server/publish'
 import { getProjectForViewer } from '@/lib/server/util'
@@ -37,7 +37,8 @@ export default async function ViewPage({ params: params_ }: { params: Promise<Pa
   if (!parsed.success) notFound()
   const { userName, projectName, kind } = parsed.data
 
-  if (!isViewKind(kind) || !isPublishingEnabled(getConfig())) notFound()
+  const cfg = getConfig()
+  if (!isViewKind(kind) || !isPublishingEnabled(cfg) || (kind === 'app' && !isAppViewsEnabled(cfg))) notFound()
 
   if (kind === 'verso') {
     redirect(publicationUrl(userName, projectName, kind) as Route)

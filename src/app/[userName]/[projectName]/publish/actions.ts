@@ -4,7 +4,7 @@ import { zProjectName, zUserName } from '@leanprover/workbench-shared'
 import { getProjectDir } from '@leanprover/workbench-shared/node'
 import z from 'zod'
 
-import { getConfig, isPublishingEnabled } from '@/lib/server/config'
+import { getConfig, isAppViewsEnabled, isPublishingEnabled } from '@/lib/server/config'
 import { deletePublications, startAppBuild, startPublish } from '@/lib/server/publish'
 import { requireProjectOwner, serverAction, submitAction } from '@/lib/server/util'
 import { detectViews, versoPlan } from '@/lib/server/views'
@@ -48,7 +48,7 @@ export const unpublish = serverAction(zPublishTarget, async ({ userName, project
 export const startAppBuilding = submitAction(
   zProjectTarget,
   async ({ userName, projectName }): Promise<ActionResponse<boolean>> => {
-    if (!isPublishingEnabled(getConfig())) return { error: 'Publishing is not configured on this server.' }
+    if (!isAppViewsEnabled(getConfig())) return { error: 'Apps are not enabled on this server.' }
 
     const { owner, project } = await requireProjectOwner(userName, projectName)
     const manifest = await detectViews(getProjectDir(owner, project.id))

@@ -7,7 +7,7 @@ import { describeValue, errorStr, LAKE_TARGET_RE } from '@leanprover/workbench-s
 import { parse as parseToml } from 'smol-toml'
 import z from 'zod'
 
-import { getConfig, isPublishingEnabled } from '@/lib/server/config'
+import { getConfig, isAppViewsEnabled } from '@/lib/server/config'
 
 /**
  * A project declares the views it supports in a manifest at its root,
@@ -166,7 +166,7 @@ export function viewPath(userName: string, projectName: string, viewId: string) 
 
 /** Whether the project declares a usable app view and this server serves apps. */
 export async function declaresApp(projectDir: string): Promise<boolean> {
-  if (!isPublishingEnabled(getConfig())) return false
+  if (!isAppViewsEnabled(getConfig())) return false
   const manifest = await detectViews(projectDir)
   return manifest.type === 'declared' && manifest.views.some(v => v.id === 'app' && !('error' in v))
 }

@@ -335,7 +335,8 @@ To test this:
 
 A project can declare an `app` view in `workbench-publish.toml`:
 a directory of static files that becomes a page backed by a Lean language server on the project.
-Like other views, apps are available only when `isPublishingEnabled` is set.
+Apps are available only when both `isPublishingEnabled` and `isAppViewsEnabled` are set;
+`isAppViewsEnabled` defaults to true in dev mode and false otherwise.
 
 ```toml
 [app]
