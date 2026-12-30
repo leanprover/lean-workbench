@@ -12,6 +12,11 @@ server {
         return 400;
     }
 
+    # Disallow file preview pages from installing persistent service workers
+    if ($http_service_worker = "script") {
+        return 403;
+    }
+
     # Trades the workbench's single-use token for this origin's cookie.
     location = /_auth {
         proxy_pass http://127.0.0.1:3002/api/perspective-route/enter$is_args$args;
