@@ -40,6 +40,8 @@ server {
         # The auth route confines $app_dir to the project,
         # but files below it are the owner's to replace with symlinks at any time.
         disable_symlinks on;
+        # Revalidate on every load, scripts might change at any point
+        add_header Cache-Control "private, no-cache" always;
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy strict-origin always;
     }
