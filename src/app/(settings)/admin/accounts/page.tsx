@@ -15,6 +15,10 @@ export default async function AdminAccounts() {
   return (
     <div className='admin-page'>
       <h1>Accounts</h1>
+      <h2>GitHub</h2>
+      <p style={{ fontSize: '0.9rem', color: '#666', marginBottom: 12 }}>
+        Allow visitors to create accounts and sign in with their GitHub credentials.
+      </p>
       <OAuthConfig oauthConfigPromise={oauthConfig} baseUrl={config.baseUrl} />
       <AccessControl />
       <InviteLinks baseUrl={config.baseUrl} />

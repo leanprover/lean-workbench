@@ -14,16 +14,16 @@ export async function AccessControl() {
   return (
     <>
       <section>
-        <h2>Access control</h2>
+        <h3>Access control</h3>
         <RegistrationModeControl initialMode={mode} />
+        {mode === 'restricted' && (
+          <section>
+            <h4>Allowed users</h4>
+            <p style={{ fontSize: '0.9rem', color: '#666', marginBottom: 12 }}>GitHub usernames allowed to register.</p>
+            <AllowlistEditor users={allowed.map(u => u.githubUsername)} />
+          </section>
+        )}
       </section>
-      {mode === 'restricted' && (
-        <section>
-          <h3>Allowed users</h3>
-          <p style={{ fontSize: '0.9rem', color: '#666', marginBottom: 12 }}>GitHub usernames allowed to register.</p>
-          <AllowlistEditor users={allowed.map(u => u.githubUsername)} />
-        </section>
-      )}
     </>
   )
 }

@@ -677,11 +677,8 @@ select.roomy {
 
 /* === Admin interface === */
 
-h2.with-filter {
-  border: none;
-  margin-bottom: 0;
-}
 .filter {
+  margin-top: 10;
   input {
     width: 100%;
   }

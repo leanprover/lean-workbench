@@ -15,7 +15,7 @@ export async function UserManagement() {
   })
   return (
     <section>
-      <h2 className='with-filter'>Registered users</h2>
+      <h2>Registered users</h2>
       <UserList users={users} selfId={session.user.id} />
     </section>
   )
