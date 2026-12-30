@@ -13,7 +13,9 @@ const SUBSCRIBE_NO_OP = () => () => {}
 export function InviteLinkRow({ invite, baseUrl }: { invite: InviteCodeWithCreator; baseUrl: string }) {
   const router = useRouter()
   const [copied, setCopied] = useState(false)
-  const [deactivateError, deactivateAction, deactivatePending] = useServerAction(deactivateInviteLink, () => router.refresh())
+  const [deactivateError, deactivateAction, deactivatePending] = useServerAction(deactivateInviteLink, () =>
+    router.refresh(),
+  )
   const isClient = useSyncExternalStore(
     SUBSCRIBE_NO_OP,
     () => true,
@@ -23,9 +25,7 @@ export function InviteLinkRow({ invite, baseUrl }: { invite: InviteCodeWithCreat
   const usesText = `${invite.usedCount} / ${invite.maxUses ?? '∞'} uses`
   const expiryText = invite.expiresAt
     ? `expires ${
-        isClient
-          ? `${invite.expiresAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
-          : ''
+        isClient ? `${invite.expiresAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : ''
       }`
     : 'never expires'
   const createdText = `created by ${invite.createdBy.name}`
