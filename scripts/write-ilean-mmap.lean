@@ -1,4 +1,5 @@
 module
+
 import Lean.Server.References
 open Lean
 
@@ -18,7 +19,7 @@ def noSymlink (dir : System.FilePath) : IO Bool := do
 
 public def main (args : List String) : IO Unit := do
   let .some dir := args.head?
-  | throw (IO.userError "No argument provided")
+    | throw (IO.userError "No argument provided")
   let dir : System.FilePath := ⟨dir⟩
   let mut files := 0
   let mut ileans := 0
@@ -32,14 +33,15 @@ public def main (args : List String) : IO Unit := do
       if !(← mmapFile.pathExists) then
         try
           let ilean ← Server.Ilean.load file
-          -- This is safe even if .ilean.mmap file exists and is in use: CompactRegion.save writes to a temp file and renames
+          -- This is safe even if .ilean.mmap file exists and is in use: CompactedRegion.save writes to a temp file and renames
           let _ ← unsafe CompactedRegion.save mmapFile (ilean.module ++ `ilean.mmap) ilean #[] none
           converted := converted + 1
         catch e =>
           IO.eprintln s!"\x1b[1;31mError\x1b[0m \x1b[31mconverting ilean {file}\x1b[0m: {e}"
           errors := errors + 1
 
-
-  println! s!"Inspected {files} files, converted {converted} of {ileans} .ilean files to .ilean.mmap under {dir}"
+  println! s!"Inspected {files} files, converted {converted} of {ileans} .ilean files to \
+    .ilean.mmap under {dir}"
   if errors > 0 then
-    println! s!"\x1b[1;31mThere were {errors} error(s), some ilean files could not be converted.\x1b[0m "
+    println!
+      s!"\x1b[1;31mThere were {errors} error(s), some ilean files could not be converted.\x1b[0m "
