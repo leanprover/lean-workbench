@@ -12,7 +12,12 @@ run-ts.mjs create-template from-builtin ro mathlib lean4 v4.37.0
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { leanVersionCompare, STANDARD_TOOLCHAIN_ID_RE } from '@leanprover/workbench-shared'
+import {
+  LEAN_NIGHTLY_VERSION_RE,
+  LEAN_VERSION_RE,
+  leanVersionCompare,
+  STANDARD_TOOLCHAIN_ID_RE,
+} from '@leanprover/workbench-shared'
 import {
   assertRealDir,
   assertRealFile,
@@ -271,8 +276,8 @@ const packageSetSteps: SCRIPT_STEPS = [
 
       const [_all, namespace, tag] = toolchain.match(STANDARD_TOOLCHAIN_ID_RE)!
       const shouldMakeIleanMmap =
-        (namespace === 'lean4' && leanVersionCompare(tag!, 'v4.37.0') >= 0) ||
-        (namespace === 'lean4-nightly' && tag! >= 'nightly-2026-12-14')
+        (namespace === 'lean4' && LEAN_VERSION_RE.test(tag!) && leanVersionCompare(tag!, 'v4.37.0') >= 0) ||
+        (namespace === 'lean4-nightly' && LEAN_NIGHTLY_VERSION_RE.test(tag!) && tag! >= 'nightly-2026-12-14')
       if (!shouldMakeIleanMmap) return
 
       const args =
