@@ -260,7 +260,7 @@ export async function addCredentialUserInTx(
       id: userId,
       name,
       email,
-      displayName: displayName ?? null,
+      displayName: displayName || null,
       isAdmin,
       confirmedAt: confirmedAt ?? null,
     },
