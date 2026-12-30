@@ -42,6 +42,7 @@ model User {
   /// Other users' projects shared with this user.
   shares       ProjectShare[]
   perspectives ProjectPerspective[]
+  inviteCodes  InviteCode[]
 
   @@map("user")
 }
@@ -195,4 +196,23 @@ model AllowedGitHubUser {
   githubUsername String @id
 
   @@map("allowed_github_user")
+}
+
+/// An invitation code allowing accounts to be registered without external authentication.
+model InviteCode {
+  /// 60-bit random token (15 lowercase hex chars).
+  code        String    @id
+  /// User who created this invite code.
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdById String
+  /// Maximum number of accounts that may register with this code; null = unlimited.
+  maxUses     Int?
+  /// Number of accounts registered via this code so far.
+  usedCount   Int       @default(0)
+  /// UTC instant when this code expires; null = never.
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([createdById])
+  @@map("invite_code")
 }
