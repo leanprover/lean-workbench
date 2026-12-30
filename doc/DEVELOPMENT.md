@@ -344,7 +344,7 @@ lakeRoot = "."
 build = "lake build"
 ```
 
-Visiting `https://workbench.domain/<user>/<project>/view/app` sends each viewer to their own *perspective origin*,
+Visiting `https://workbench.domain/<user>/<project>/view/app` sends each viewer to their own perspective-keyed origin,
 `https://app-<perspective-id>.workbench.domain/`, whose subdomain is derived from the project and the viewer
 (`src/lib/server/perspective.ts`, `nginx-app.conf.template`).
 On that origin the page can use
