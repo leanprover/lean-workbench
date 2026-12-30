@@ -8,8 +8,10 @@ import z from 'zod'
 import { addCredentialUserInTx, getAuth, getUserSession } from '@/lib/server/auth'
 import { getDb } from '@/lib/server/db'
 import { checkUsername } from '@/lib/server/username'
-import { submitAction } from '@/lib/server/util'
+import { isInviteCodeActive, submitAction } from '@/lib/server/util'
 import { type ActionResponse } from '@/lib/util'
+
+const INVALID_INVITE_ERROR = 'This invitation link is invalid or has expired.'
 
 class RegistrationError extends Error {}
 
@@ -33,15 +35,21 @@ export const registerWithInvite = submitAction(
       return { error: 'You are already signed in.' }
     }
 
+    // Validate code before username to prevent enumerating usernames.
+    const invite = await getDb().inviteCode.findUnique({ where: { code } })
+    if (!invite || !isInviteCodeActive(invite, new Date())) {
+      return { error: INVALID_INVITE_ERROR }
+    }
+
     const usernameCheck = await checkUsername(username)
     if ('error' in usernameCheck) return usernameCheck
 
     const email = invitedEmail(username, code)
     const hashedPassword = await hashPassword(password)
-    const now = new Date()
 
     try {
       await getDb().$transaction(async tx => {
+        const now = new Date()
         // Optimistically claim a use of the invite code.
         // This is rolled back if the transaction fails later.
         const claimed = await tx.inviteCode.updateMany({
@@ -55,7 +63,7 @@ export const registerWithInvite = submitAction(
           data: { usedCount: { increment: 1 } },
         })
         if (claimed.count !== 1) {
-          throw new RegistrationError('This invitation link is invalid or has expired.')
+          throw new RegistrationError(INVALID_INVITE_ERROR)
         }
 
         const created = await addCredentialUserInTx(tx, {
