@@ -148,7 +148,8 @@ if (source === 'from-git') {
 let toolchain: string
 let manifest: LakeManifest
 let manifestHash: string
-let packageSetBuildDir: string
+let packageSetSandboxDir: string
+let packageSetConstructionDir: string
 let isReusingPackageSet: boolean
 const packageSetSteps: SCRIPT_STEPS = [
   {
@@ -184,14 +185,14 @@ const packageSetSteps: SCRIPT_STEPS = [
       } else {
         isReusingPackageSet = false
         console.log('This package set needs to be created')
-        packageSetBuildDir = path.join(workDir, 'package-set-build')
-        await mkUserDir(packageSetBuildDir)
-        await fs.copyFile(path.join(sourceDir, 'lean-toolchain'), path.join(packageSetBuildDir, 'lean-toolchain'))
+        packageSetSandboxDir = path.join(workDir, 'package-set-build')
+        await mkUserDir(packageSetSandboxDir)
+        await fs.copyFile(path.join(sourceDir, 'lean-toolchain'), path.join(packageSetSandboxDir, 'lean-toolchain'))
         await fs.copyFile(
           path.join(sourceDir, 'lake-manifest.json'),
-          path.join(packageSetBuildDir, 'lake-manifest.json'),
+          path.join(packageSetSandboxDir, 'lake-manifest.json'),
         )
-        await fs.writeFile(path.join(packageSetBuildDir, 'lakefile.toml'), generateLakefileForManifest(manifest))
+        await fs.writeFile(path.join(packageSetSandboxDir, 'lakefile.toml'), generateLakefileForManifest(manifest))
       }
     },
   },
@@ -203,11 +204,11 @@ const packageSetSteps: SCRIPT_STEPS = [
       const args =
         // prettier-ignore
         [
-          '--bind', packageSetBuildDir, '/work',
+          '--bind', packageSetSandboxDir, '/work',
           '--bind', homeDir, '/home/build',
           '--setenv', 'LAKE_CACHE_DIR', '/work/.cache',
-          '--ro-bind', path.join(packageSetBuildDir, 'lean-toolchain'), '/work/lean-toolchain',
-          '--ro-bind', path.join(packageSetBuildDir, 'lake-manifest.json'), '/work/lake-manifest.json',
+          '--ro-bind', path.join(packageSetSandboxDir, 'lean-toolchain'), '/work/lean-toolchain',
+          '--ro-bind', path.join(packageSetSandboxDir, 'lake-manifest.json'), '/work/lake-manifest.json',
         ]
 
       sandbox(['mkdir', '-p', '.lake/packages'], { args })
@@ -225,11 +226,11 @@ const packageSetSteps: SCRIPT_STEPS = [
       const args =
         // prettier-ignore
         [
-          '--bind', packageSetBuildDir, '/work',
+          '--bind', packageSetSandboxDir, '/work',
           '--bind', homeDir, '/home/build',
           '--setenv', 'LAKE_CACHE_DIR', '/work/.cache',
-          '--ro-bind', path.join(packageSetBuildDir, 'lean-toolchain'), '/work/lean-toolchain',
-          '--ro-bind', path.join(packageSetBuildDir, 'lake-manifest.json'), '/work/lake-manifest.json',
+          '--ro-bind', path.join(packageSetSandboxDir, 'lean-toolchain'), '/work/lean-toolchain',
+          '--ro-bind', path.join(packageSetSandboxDir, 'lake-manifest.json'), '/work/lake-manifest.json',
         ]
 
       if (manifest.packages.length > 0) {
@@ -275,7 +276,7 @@ const packageSetSteps: SCRIPT_STEPS = [
       const args =
         // prettier-ignore
         [
-          '--bind', packageSetBuildDir, '/work',
+          '--bind', packageSetSandboxDir, '/work',
           '--ro-bind', getScriptsDir(), '/scripts'
         ]
 
@@ -290,43 +291,71 @@ const packageSetSteps: SCRIPT_STEPS = [
       if (isReusingPackageSet) return
 
       await Promise.all([
-        fs.unlink(path.join(packageSetBuildDir, 'lake-manifest.json')),
-        fs.unlink(path.join(packageSetBuildDir, 'lakefile.toml')),
-        fs.unlink(path.join(packageSetBuildDir, 'lean-toolchain')),
+        fs.unlink(path.join(packageSetSandboxDir, 'lake-manifest.json')),
+        fs.unlink(path.join(packageSetSandboxDir, 'lakefile.toml')),
+        fs.unlink(path.join(packageSetSandboxDir, 'lean-toolchain')),
       ])
 
-      const packageSetDir = path.join(workDir, 'package-set-construction')
-      await fs.mkdir(packageSetDir)
-      await mkUserDir(path.join(packageSetDir, 'project'))
-      await fs.copyFile(path.join(sourceDir, 'lean-toolchain'), path.join(packageSetDir, 'lean-toolchain'))
-      await fs.copyFile(path.join(sourceDir, 'lake-manifest.json'), path.join(packageSetDir, 'lake-manifest.json'))
+      packageSetConstructionDir = path.join(workDir, 'package-set-construction')
+      await fs.mkdir(packageSetConstructionDir)
+      await mkUserDir(path.join(packageSetConstructionDir, 'project'))
+      await fs.copyFile(path.join(sourceDir, 'lean-toolchain'), path.join(packageSetConstructionDir, 'lean-toolchain'))
+      await fs.copyFile(
+        path.join(sourceDir, 'lake-manifest.json'),
+        path.join(packageSetConstructionDir, 'lake-manifest.json'),
+      )
 
-      // Defensive: an adversary *could* retain write access to `packageSetBuildDir` in some circumstances
+      // Defensive: an adversary *could* retain write access to `packageSetSandboxDir` in some circumstances
       // The copy operation creates a definitely-not-mutable directory
       sandbox(['cp', '-aT', '--reflink=auto', '/src', '/work'], {
         args: // prettier-ignore
         [
-          '--ro-bind', packageSetBuildDir, '/src',
-          '--bind', path.join(packageSetDir, 'project'), '/work',
+          '--ro-bind', packageSetSandboxDir, '/src',
+          '--bind', path.join(packageSetConstructionDir, 'project'), '/work',
         ],
       })
 
-      await assertRealDir(path.join(packageSetDir, 'project'))
-      await assertRealDir(path.join(packageSetDir, 'project', '.lake'))
-      await assertRealDir(path.join(packageSetDir, 'project', '.lake', 'packages'))
-      if (await existsAsync(path.join(packageSetDir, 'project', '.cache'))) {
-        await assertRealDir(path.join(packageSetDir, 'project', '.cache'))
-        if ((await fs.readdir(path.join(packageSetDir, 'project'))).length !== 2)
+      await assertRealDir(path.join(packageSetConstructionDir, 'project'))
+      await assertRealDir(path.join(packageSetConstructionDir, 'project', '.lake'))
+      await assertRealDir(path.join(packageSetConstructionDir, 'project', '.lake', 'packages'))
+      if (await existsAsync(path.join(packageSetConstructionDir, 'project', '.cache'))) {
+        await assertRealDir(path.join(packageSetConstructionDir, 'project', '.cache'))
+        if ((await fs.readdir(path.join(packageSetConstructionDir, 'project'))).length !== 2)
           throw new Error('Dependency build left artifacts besides `.lake` and `.cache` in the root directory')
       } else {
-        if ((await fs.readdir(path.join(packageSetDir, 'project'))).length !== 1)
+        if ((await fs.readdir(path.join(packageSetConstructionDir, 'project'))).length !== 1)
           throw new Error('Dependency build left artifacts besides `.lake` in the root directory')
       }
-      if ((await fs.readdir(path.join(packageSetDir, 'project', '.lake'))).length !== 1)
+      if ((await fs.readdir(path.join(packageSetConstructionDir, 'project', '.lake'))).length !== 1)
         throw new Error('Dependency build left artifacts besides `packages` in `.lake`')
+    },
+  },
+  {
+    title: 'Regenerating .git indices for package set',
+    async go() {
+      if (isReusingPackageSet) return
+
+      const packagesDir = path.join(packageSetConstructionDir, 'project', '.lake', 'packages')
+      for (const packageName of await fs.readdir(packagesDir)) {
+        const packageDir = path.join(packagesDir, packageName)
+        const dirStat = await fs.lstat(packageDir).catch(() => undefined)
+        if (!dirStat?.isDirectory()) continue
+        const gitStat = await fs.lstat(path.join(packageDir, '.git')).catch(() => undefined)
+        if (!gitStat?.isDirectory()) continue
+
+        console.log(`Regenerating .git index for ${packageName}`)
+        const args = ['--unshare-net', '--bind', packageDir, '/work']
+        try {
+          sandbox(['git', '-c', 'core.fsmonitor=false', 'update-index', '-q', '--refresh'], { args })
+        } catch {
+          console.error(
+            `\x1b[1;31mWarning: failed to regenerate git index for ${packageName}\x1b[0m\nProject startup performance may be significantly degraded.`,
+          )
+        }
+      }
 
       // Even if the template build fails, we cache the package set at this point
-      await fs.rename(packageSetDir, path.join(getPackageSetsDir(), manifestHash))
+      await fs.rename(packageSetConstructionDir, path.join(getPackageSetsDir(), manifestHash))
     },
   },
 ]
