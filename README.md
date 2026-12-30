@@ -20,7 +20,7 @@ It is written with IT staff/system administrators in mind.
 ### Prerequisites
 
 - A Linux machine (or VM), kernel version >= 5.11. (Ubuntu >= 24.04 recommended.)
-  - Assuming roughly Mathlib-sized projects, we recommend 10 GiB per concurrent project template in use,
+  - Assuming roughly Mathlib-sized projects, we recommend 10 GiB of RAM per concurrent project template in use,
     plus 1 GiB per concurrent user.
   - A dedicated machine (hosting nothing else) is recommended:
     the Workbench container runs with elevated privileges,
