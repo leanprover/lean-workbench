@@ -14,6 +14,7 @@ import { forbidden, redirect, unauthorized } from 'next/navigation'
 
 import { getConfig, hasGitHubAuth, saveConfig, type ServerConfig } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
+import type { Prisma } from '@/prisma/generated/client'
 
 import { isAvailableUsername } from './username'
 
@@ -21,7 +22,7 @@ async function ensureAdminUserExists() {
   const config = getConfig()
 
   if (config.initAdminPassword) {
-    const adminAdded = await addEmailPasswordUser('admin', adminEmail, config.initAdminPassword, true)
+    const adminAdded = await addCredentialUser('admin', adminEmail, config.initAdminPassword, true)
     if (adminAdded) {
       console.log(`Created admin user with the config file's initAdminPassword`)
       delete config.initAdminPassword
@@ -30,7 +31,7 @@ async function ensureAdminUserExists() {
       console.warn('The config still contains initAdminPassword, but the admin user exists')
     }
   } else if (isDevMode()) {
-    if (await addEmailPasswordUser('admin', adminEmail, devModePassword, true)) {
+    if (await addCredentialUser('admin', adminEmail, devModePassword, true)) {
       console.log('Created admin user with dev mode password')
     }
   }
@@ -216,43 +217,72 @@ async function createAuth() {
   return auth
 }
 
-/** Add a user with email-and-password authentication by directly modifying the database.
- * Return `true` if added, `false` if a user with this {@link name} or {@link email} already exists.
+/** Create a user with a `providerId="credential"` account in the Prisma transaction {@link tx}.
+ * Return the new user record, or `null` if a user with this {@link name} or {@link email} already exists.
  *
  * Relies on implementation details of better-auth.
- * Needed because better-auth exposes no authentication-free way to modify accounts. */
-export async function addEmailPasswordUser(name: string, email: string, password: string, isAdmin: boolean) {
+ * Needed because better-auth exposes no way to manage accounts "as an admin",
+ * i.e., bypassing `disableSignUp` and setting `additionalFields` where `input: false`. */
+export async function addCredentialUserInTx(
+  tx: Prisma.TransactionClient,
+  {
+    name,
+    email,
+    displayName,
+    isAdmin,
+    confirmedAt,
+    hashedPassword,
+  }: {
+    name: string
+    email: string
+    displayName?: string
+    isAdmin: boolean
+    confirmedAt?: Date
+    hashedPassword: string
+  },
+) {
+  const [byName, byEmail] = await Promise.all([
+    tx.user.findUnique({ where: { name } }),
+    tx.user.findUnique({ where: { email } }),
+  ])
+  if (byName || byEmail) return null
+
+  const userId = generateId(32)
+  const newUser = await tx.user.create({
+    data: {
+      id: userId,
+      name,
+      email,
+      displayName: displayName ?? null,
+      isAdmin,
+      confirmedAt: confirmedAt ?? null,
+    },
+  })
+  const accountId = generateId(32)
+  await tx.account.create({
+    data: {
+      id: accountId,
+      userId,
+      accountId: userId /* better-auth convention */,
+      providerId: 'credential',
+      password: hashedPassword,
+    },
+  })
+  return newUser
+}
+
+/** Create a user with a `providerId="credential"` account by directly modifying the database.
+ * Return `true` if added, `false` if a user with this {@link name} or {@link email} already exists.
+ *
+ * This function should only be used for hardcoded accounts: `admin` and `devN`.
+ * The added user is not provisional, i.e., has the current instant as `confirmedAt`. */
+export async function addCredentialUser(name: string, email: string, password: string, isAdmin: boolean) {
   const db = getDb()
   const hashedPassword = await hashPassword(password)
-  const createdUser = await db.$transaction(async tx => {
-    const [byName, byEmail] = await Promise.all([
-      tx.user.findUnique({ where: { name } }),
-      tx.user.findUnique({ where: { email } }),
-    ])
-    if (byName || byEmail) return null
-
-    const userId = generateId(32)
-    const newUser = await tx.user.create({
-      data: {
-        id: userId,
-        name,
-        email,
-        isAdmin,
-        confirmedAt: isAdmin ? new Date() : undefined,
-      },
-    })
-    const accountId = generateId(32)
-    await tx.account.create({
-      data: {
-        id: accountId,
-        userId,
-        accountId: userId /* better-auth convention */,
-        providerId: 'credential',
-        password: hashedPassword,
-      },
-    })
-    return newUser
-  })
+  const now = new Date()
+  const createdUser = await db.$transaction(tx =>
+    addCredentialUserInTx(tx, { name, email, isAdmin, confirmedAt: now, hashedPassword })
+  )
 
   return !!createdUser
 }
