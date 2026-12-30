@@ -6,7 +6,13 @@
 
 'use server'
 
-import { devModeEmail, devModePassword, invalidEmail, zValidatePassword, zValidateUserName } from '@leanprover/workbench-shared'
+import {
+  devModeEmail,
+  devModePassword,
+  invalidEmail,
+  zValidatePassword,
+  zValidateUserName,
+} from '@leanprover/workbench-shared'
 import { isDevMode } from '@leanprover/workbench-shared/node'
 import { isAPIError } from 'better-auth/api'
 import { headers } from 'next/headers'
@@ -53,7 +59,9 @@ export const loginWithPassword = submitAction(
         headers: await headers(),
         body: {
           email: user?.email ?? invalidEmail,
-          password } })
+          password,
+        },
+      })
     } catch (e) {
       if (isAPIError(e) && e.body?.code === 'INVALID_EMAIL_OR_PASSWORD') {
         return { error: 'Invalid username or password' }
