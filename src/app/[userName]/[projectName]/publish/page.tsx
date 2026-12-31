@@ -5,7 +5,7 @@ import { connection } from 'next/server'
 import z from 'zod'
 
 import { ErrorBox } from '@/app/components/ErrorBox'
-import { getConfig, isPublishingEnabled } from '@/lib/server/config'
+import { getConfig, isAppViewsEnabled, isPublishingEnabled } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
 import { appBuildTrackingKey, durablePublicationUrl, publicationUrl, publishTrackingKey } from '@/lib/server/publish'
 import { requireProjectOwner } from '@/lib/server/util'
@@ -43,7 +43,7 @@ export default async function PublishPage({ params: params_ }: { params: Promise
   const views = manifest.type === 'declared' ? manifest.views : []
   if (!isPublishingEnabled(getConfig())) notFound()
   const publishable = views.filter(v => v.id === 'verso')
-  const apps = views.filter(v => v.id === 'app')
+  const apps = isAppViewsEnabled(getConfig()) ? views.filter(v => v.id === 'app') : []
   const publications = await getDb().publication.findMany({ where: { projectId: project.id } })
 
   const publicationFor = (kind: string): PublicationInfo | undefined => {

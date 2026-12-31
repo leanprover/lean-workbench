@@ -9,7 +9,7 @@ import {
 } from '@leanprover/workbench-shared/node'
 import { cookies, headers } from 'next/headers'
 
-import { getAuthSessionSecret, getConfig, isPublishingEnabled } from '@/lib/server/config'
+import { getAuthSessionSecret, getConfig, isAppViewsEnabled } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
 import { canAccessProject, projectAccessSelect } from '@/lib/server/util'
 import { type AppConfig, detectViews } from '@/lib/server/views'
@@ -82,7 +82,7 @@ export async function resolvePerspective(): Promise<{
   config: AppConfig
 } | null> {
   const cookie = (await cookies()).get(cookieName())?.value
-  if (!cookie || !isPublishingEnabled(getConfig())) return null
+  if (!cookie || !isAppViewsEnabled(getConfig())) return null
   const grant = verifyPerspectiveCookie(getAuthSessionSecret(), await requestPerspectiveId(), cookie)
   if (!grant) return null
 
