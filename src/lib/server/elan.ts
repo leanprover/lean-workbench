@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
-import { getElanDir } from '@leanprover/workbench-shared/node'
+import { getElanDir, getScriptsDir } from '@leanprover/workbench-shared/node'
 
 import { startTrackedCommand } from './trackedCommand'
 
@@ -48,7 +48,13 @@ export async function elanUninstall(leanVersion: string) {
 
 export function startElanInstall(leanVersion: string) {
   const ELAN_HOME = getElanDir()
-  return startTrackedCommand('elan', { kind: 'admin' }, getElanBin(), ['toolchain', 'install', leanVersion], {
-    env: { ...process.env, ELAN_HOME },
-  })
+  return startTrackedCommand(
+    'elan',
+    { kind: 'admin' },
+    path.join(getScriptsDir(), 'run-ts.mjs'),
+    ['toolchain-install', leanVersion],
+    {
+      env: { ...process.env, ELAN_HOME },
+    },
+  )
 }

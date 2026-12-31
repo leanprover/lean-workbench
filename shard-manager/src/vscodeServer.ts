@@ -187,9 +187,10 @@ export class VscodeServerHandle implements AsyncDisposable {
           // only use the artifact cache when there is an explicit opt-in
           '--setenv', 'LAKE_ARTIFACT_CACHE', 'false',
           '--setenv', 'LAKE_CACHE_DIR', path.join(bwrapProjectDir(this.project.name), '.cache'),
+          '--setenv', 'LEAN_EXPERIMENTAL_CHECK_FOR_MEMORY_BACKED_ILEANS', 'true',
           ...devArgs,
           ...projectBindArgs,
-          '--', 
+          '--',
           path.join(getOpenVscodeServerDir(), 'bin', 'code-server'),
           '--socket', `/workspace/.vscode-server/${VSCODE_SOCKET_FILENAME}`,
           '--auth', 'none',

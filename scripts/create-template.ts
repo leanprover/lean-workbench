@@ -12,7 +12,7 @@ run-ts.mjs create-template from-builtin ro mathlib lean4 v4.37.0
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { STANDARD_TOOLCHAIN_ID_RE } from '@leanprover/workbench-shared'
+import { STANDARD_TOOLCHAIN_ID_RE, toolchainHasIleanMmap } from '@leanprover/workbench-shared'
 import {
   assertRealDir,
   assertRealFile,
@@ -23,6 +23,7 @@ import {
   generateLakefileForManifest,
   getElanDir,
   getPackageSetsDir,
+  getScriptsDir,
   getTemplatesDir,
   hashDependencies,
   type LakeManifest,
@@ -261,18 +262,38 @@ const packageSetSteps: SCRIPT_STEPS = [
 
       // Remove .lake/config lakefile construction cache, if it exists
       sandbox(['rm', '-rf', '.lake/config'], { args })
+    },
+  },
+  {
+    title: 'Create .ilean.mmap files',
+    async go() {
+      if (isReusingPackageSet) return
 
-      await Promise.all([
-        fs.unlink(path.join(packageSetBuildDir, 'lake-manifest.json')),
-        fs.unlink(path.join(packageSetBuildDir, 'lakefile.toml')),
-        fs.unlink(path.join(packageSetBuildDir, 'lean-toolchain')),
-      ])
+      const [_all, _namespace, tag] = toolchain.match(STANDARD_TOOLCHAIN_ID_RE)!
+      if (!toolchainHasIleanMmap(tag!)) return
+
+      const args =
+        // prettier-ignore
+        [
+          '--bind', packageSetBuildDir, '/work',
+          '--ro-bind', getScriptsDir(), '/scripts'
+        ]
+
+      sandbox(['elan', 'run', toolchain, 'lean', '--run', '/scripts/write-ilean-mmap.lean', '/work/.lake/packages'], {
+        args,
+      })
     },
   },
   {
     title: 'Constructing package set',
     async go() {
       if (isReusingPackageSet) return
+
+      await Promise.all([
+        fs.unlink(path.join(packageSetBuildDir, 'lake-manifest.json')),
+        fs.unlink(path.join(packageSetBuildDir, 'lakefile.toml')),
+        fs.unlink(path.join(packageSetBuildDir, 'lean-toolchain')),
+      ])
 
       const packageSetDir = path.join(workDir, 'package-set-construction')
       await fs.mkdir(packageSetDir)

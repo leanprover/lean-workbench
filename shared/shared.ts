@@ -102,6 +102,20 @@ export function toolchainHasModules(toolchain: string) {
   return LEAN_NIGHTLY_VERSION_RE.test(m[2]!) && m[2]! >= 'nightly-2026-02-01'
 }
 
+/**
+ * Does a toolchain's tag-form identifier (e.g. `v4.38.0` or `nightly-2026-12-01`)
+ * have support for creating and using `.ilean.mmap` files?
+ */
+export function toolchainHasIleanMmap(toolchainTag: string) {
+  if (LEAN_VERSION_RE.test(toolchainTag)) {
+    return leanVersionCompare(toolchainTag, 'v4.37.0') >= 0
+  }
+  if (LEAN_NIGHTLY_VERSION_RE.test(toolchainTag)) {
+    return toolchainTag >= 'nightly-2026-12-14'
+  }
+  return false
+}
+
 /** Metadata of a Lean Workbench project workspace. */
 export type WorkspaceMetadata = z.infer<typeof zWorkspaceMetadata>
 
