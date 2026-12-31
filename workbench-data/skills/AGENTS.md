@@ -4,7 +4,7 @@ You are in a [Lean Workbench](https://github.com/leanprover/lean-workbench) envi
 Information about your environment is in `/workspace/.lean-workbench.json`.
 If this file does not exist, these instructions should be ignored.
 
-Relevant metadata in this file is the `baseUrl`, the `viewer.name`, the `project.name`, and the `project.owner.name`.
+Relevant metadata in this file is the `baseUrl`, the `viewer.name`, the `project.name`, the `project.id`, the `project.owner.name`, and the `perspective.id`. (The `.id` identifiers are for working out URLs, see the `workbench-links` skill.)
 
 ## User interaction
 
