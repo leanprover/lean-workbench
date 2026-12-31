@@ -19,7 +19,7 @@ import { headers } from 'next/headers'
 import { forbidden } from 'next/navigation'
 import z from 'zod'
 
-import { addEmailPasswordUser, getAuth, requireAdmin, requireAuth } from '@/lib/server/auth'
+import { addCredentialUser, getAuth, requireAdmin, requireAuth } from '@/lib/server/auth'
 import { getDb } from '@/lib/server/db'
 import { type TrackedCommandScope, zTrackedCommandScope } from '@/lib/util'
 
@@ -78,7 +78,7 @@ export const loginDevUser = submitAction(
     if (!isDevMode()) forbidden()
 
     const email = devModeEmail(n)
-    await addEmailPasswordUser('dev' + n, email, devModePassword, false)
+    await addCredentialUser('dev' + n, email, devModePassword, false)
     const auth = await getAuth()
     await auth.api.signInEmail({ body: { email, password: devModePassword } })
     return { ok: null }
