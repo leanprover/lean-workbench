@@ -15,7 +15,7 @@ interface OAuthConfigProps {
 export function OAuthConfig(props: OAuthConfigProps) {
   return (
     <section>
-      <h2>OAuth Configuration</h2>
+      <h3>OAuth configuration</h3>
       <CatchySuspense loading='Loading…'>
         <OAuthConfigForm {...props} />
       </CatchySuspense>

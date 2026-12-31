@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation'
 import type z from 'zod'
 
 import type { ActionResponse } from '@/lib/util'
-import type { Project } from '@/prisma/generated/client'
+import type { InviteCode, Project } from '@/prisma/generated/client'
 
 import { requireAuth, type User } from './auth'
 import { getConfig, type ServerConfig } from './config'
@@ -134,4 +134,27 @@ export function getFilePreviewUrl(projectId: string, pathname: string, config: S
   url.hostname = `file-${projectId}.${url.hostname}`
   url.pathname = pathname
   return url
+}
+
+/** Whether the given {@link invite} code is active at {@link date},
+ * meaning it hasn't expired and has not reached its max uses. */
+export function isInviteCodeActive(invite: InviteCode, date: Date): boolean {
+  if (invite.expiresAt !== null && invite.expiresAt <= date) return false
+  if (invite.maxUses !== null && invite.maxUses <= invite.usedCount) return false
+  return true
+}
+
+export type InviteCodeWithCreator = InviteCode & { createdBy: { name: string } }
+
+/** Return all currently active invite codes, newest first. */
+export async function listActiveInviteCodes(): Promise<InviteCodeWithCreator[]> {
+  const now = new Date()
+  const invites = await getDb().inviteCode.findMany({
+    where: {
+      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+    },
+    orderBy: { createdAt: 'desc' },
+    include: { createdBy: { select: { name: true } } },
+  })
+  return invites.filter(invite => isInviteCodeActive(invite, now))
 }

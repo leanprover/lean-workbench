@@ -26,7 +26,7 @@ export function ToolchainManagement(props: ToolchainManagementProps) {
 
   return (
     <section>
-      <h2 className='with-filter'>Lean Toolchains</h2>
+      <h2>Lean toolchains</h2>
       <div className='filter'>
         <QuickFilterInput description='Filter toolchains' filter={filter} />
       </div>

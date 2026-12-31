@@ -17,7 +17,7 @@ export default async function AdminLean() {
       <h1>Lean artifacts</h1>
       <ToolchainManagement installedToolchainsPromise={installedToolchains} />
       <section>
-        <h2 className='with-filter'>Project Templates</h2>
+        <h2>Project templates</h2>
         <CatchySuspense loading={<p>Loading toolchains and templates&hellip;</p>}>
           <TemplateManagement installedToolchainsPromise={installedToolchains} templatesPromise={templates} />
         </CatchySuspense>

@@ -23,10 +23,14 @@ export const BETTERAUTH_ID_RE = /^[a-zA-Z0-9]{32}$/
 
 export const ALPHANUM_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/
 export const TEMPLATE_ID_RE = /^[a-zA-Z0-9_-]+$/
+/** An invitation code allowing visitors to register on the instance.
+ * Embedded in synthetic emails via {@link invitedEmail}. */
+export const INVITE_CODE_RE = /^[0-9a-f]{15}$/
 
 export const zUserId = z.string().regex(BETTERAUTH_ID_RE, 'Invalid user ID')
 export const zUserName = z.string().regex(ALPHANUM_NAME_RE, 'Invalid user name')
 export const zValidateUserName = z.string('User name required').trim().regex(ALPHANUM_NAME_RE, 'Invalid user name')
+export const zInviteCode = z.string().regex(INVITE_CODE_RE, 'Invalid invitation code')
 
 export const zProjectId = z.string().regex(UUID_V4_RE, 'Invalid project ID')
 export const zProjectName = z.string().regex(ALPHANUM_NAME_RE, 'Invalid project name')
@@ -188,6 +192,12 @@ export const zValidatePassword = z
 /** Pseudo-email for dev user number `n`. */
 /* v8 ignore next */
 export const devModeEmail = (n: number) => `dev${String(n)}@dev.localhost`
+
+/** Synthetic email for an account registered via an invite code. */
+export const invitedEmail = (username: string, code: string) => `${username}@invite-${code}.localhost`
+
+/** Registration page URL for the given invitation code. */
+export const inviteUrl = (baseUrl: string, code: string) => `${baseUrl}/invite/${code}`
 
 /**
  * Dev password, used both as the password for the dev user,
