@@ -335,6 +335,10 @@ const packageSetSteps: SCRIPT_STEPS = [
     async go() {
       if (isReusingPackageSet) return
 
+      // a one-second delay should make sure that we won't run into Racy Git problems
+      // https://www.kernel.org/pub/software/scm/git/docs/technical/racy-git.html
+      await new Promise(resolve => setTimeout(resolve, 1_000))
+
       const packagesDir = path.join(packageSetConstructionDir, 'project', '.lake', 'packages')
       for (const packageName of await fs.readdir(packagesDir)) {
         const packageDir = path.join(packagesDir, packageName)
