@@ -211,9 +211,9 @@ export class LeanLspHandle implements AsyncDisposable {
         '--setenv', 'GIT_CONFIG_VALUE_0', '*',
         // Same Lake cache settings as `VscodeServerHandle.start`.
         '--setenv', 'LAKE_ARTIFACT_CACHE', 'false',
-        '--setenv', 'LAKE_CACHE_DIR', path.posix.join(bwrapProjectDir(this.project.name), '.cache'),
+        '--setenv', 'LAKE_CACHE_DIR', path.join(bwrapProjectDir(this.project.name), '.cache'),
         ...this.projectBindArgs,
-        '--chdir', path.posix.join(bwrapProjectDir(this.project.name), this.lakeRoot),
+        '--chdir', path.join(bwrapProjectDir(this.project.name), this.lakeRoot),
         '--',
         path.join(elanDir, 'bin', 'lake'), 'serve',
       ],
