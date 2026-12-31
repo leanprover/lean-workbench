@@ -1,0 +1,109 @@
+# Perspective origins: `app-<perspective id>.$APP_HOSTNAME`,
+# each serving one project's app view to one viewer.
+# See `src/lib/server/perspective.ts`.
+
+server {
+    listen 3000;
+    server_name "~^app-(?<perspective_id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.$APP_HOSTNAME_AS_NGINX_REGEX$";
+
+    # Valid request paths in workbench should never include non-printable characters.
+    # Defends against a family of http splitting attacks.
+    if ($uri ~ "[\x00-\x1f\x7f]") {
+        return 400;
+    }
+
+    # Disallow file preview pages from installing persistent service workers
+    if ($http_service_worker = "script") {
+        return 403;
+    }
+
+    # Trades the workbench's single-use token for this origin's cookie.
+    location = /_auth {
+        proxy_pass http://127.0.0.1:3002/api/perspective-route/enter$is_args$args;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Perspective-Id $perspective_id;
+    }
+
+    location = /_workbench.json {
+        proxy_pass http://127.0.0.1:3002/api/perspective-route/workbench-json;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Perspective-Id $perspective_id;
+    }
+
+    # A WebSocket to this perspective's Lean language server.
+    location = /_lsp {
+        auth_request /_perspective_lsp_auth;
+        auth_request_set $socket_path $upstream_http_x_socket_path;
+        error_page 403 = @denied;
+
+        proxy_pass http://unix:$socket_path:/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        # The Lean server should not get the perspective cookie.
+        proxy_set_header Cookie "";
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        # Leave connections open for 24h even if no bytes are sent.
+        proxy_read_timeout 86400;
+    }
+
+    # Target of `auth_request` in /_lsp. Uncached: each connection makes sure a server is running.
+    location = /_perspective_lsp_auth {
+        internal;
+
+        proxy_pass http://127.0.0.1:3002/api/perspective-route/lsp;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Perspective-Id $perspective_id;
+
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+    }
+
+    # Everything else is a file of the app, from the directory the auth route names.
+    location / {
+        # Serve index.html on directory requests.
+        rewrite ^(.*)/$ $1/index.html last;
+
+        auth_request /_perspective_auth;
+        auth_request_set $app_dir $upstream_http_x_app_dir;
+        error_page 403 = @denied;
+
+        root $app_dir;
+        # The auth route confines $app_dir to the project,
+        # but files below it are the owner's to replace with symlinks at any time.
+        disable_symlinks on;
+        # Revalidate on every load, scripts might change at any point
+        add_header Cache-Control "private, no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin always;
+        # Other perspectives' pages are same-site, and the cookie would admit
+        # their `<script src>` and the like.
+        add_header Cross-Origin-Resource-Policy same-origin always;
+    }
+
+    # Target of `auth_request` above.
+    location = /_perspective_auth {
+        internal;
+
+        proxy_pass http://127.0.0.1:3002/api/perspective-route/auth;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Perspective-Id $perspective_id;
+
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+
+        # Short-lived, so that revoking access or signing out takes effect promptly.
+        proxy_cache auth_route_cache;
+        proxy_cache_key "perspective:$perspective_id:$http_cookie";
+        proxy_cache_valid 200 3s;
+    }
+
+    location @denied {
+        default_type text/html;
+        return 403 '<!doctype html><title>Not signed in to this app</title><p>Open this app from the <a href="$APP_BASE_URL/">Lean Workbench</a>.</p>';
+    }
+}

@@ -50,9 +50,11 @@ const zServerConfig = z.object({
   pubBaseUrl: z.url().optional(),
   /** Does this Workbench instance enable the publication feature? (Default false.) */
   isPublishingEnabled: z.boolean().optional(),
+  /** Does this Workbench instance serve app views? Requires `isPublishingEnabled`. (Default false, true in dev mode.) */
+  isAppViewsEnabled: z.boolean().optional(),
   /** Does this Workbench instance enable users to list projects as 'public' so that they can be viewed and edited by all users? (Default true.) */
   isPublicProjectSharingEnabled: z.boolean().optional(),
-  /** Limit to how many publish builds may be in flight across the whole server. */
+  /** Limit to how many builds, of publications and of apps, may be in flight across the whole server. */
   maxConcurrentPublishBuilds: z.int().positive().default(2),
   /** A pre-generated admin password,
    * changed immediately during initial setup. */
@@ -85,6 +87,18 @@ const defaults: ServerConfig = {
 /** Whether publications are enabled */
 export function isPublishingEnabled(cfg: ServerConfig) {
   return !!cfg.isPublishingEnabled
+}
+
+/** Whether app views are enabled */
+export function isAppViewsEnabled(cfg: ServerConfig) {
+  return isPublishingEnabled(cfg) && (cfg.isAppViewsEnabled ?? isDevMode())
+}
+
+/** The server's secret for signing sessions and capabilities. */
+export function getAuthSessionSecret(): string {
+  const secret = getConfig().authSessionSecret
+  if (!secret) throw new Error('authSessionSecret is not set')
+  return secret
 }
 
 /** Whether GitHub OAuth is set up. */

@@ -331,7 +331,35 @@ To test this:
    before resolution in the access phase.
 5. `http://workbench.localhost:3000/alice/basic-book/view/verso` redirects to the publish origin.
 
----
+## App views
+
+A project can declare an `app` view in `workbench-publish.toml`:
+a directory of static files that becomes a page backed by a Lean language server on the project.
+Apps are available only when both `isPublishingEnabled` and `isAppViewsEnabled` are set;
+`isAppViewsEnabled` defaults to true in dev mode and false otherwise.
+
+```toml
+[app]
+dir = "web"
+lakeRoot = "."
+build = "lake build"
+```
+
+Visiting `https://workbench.domain/<user>/<project>/view/app` sends each viewer to their own perspective-keyed origin,
+`https://app-<perspective-id>.workbench.domain/`, whose subdomain is derived from the project and the viewer
+(`src/lib/server/perspective.ts`, `nginx-app.conf.template`).
+On that origin the page can use
+
+- `/` and below: the files in `dir`;
+- `/_workbench.json`: `{ "rootUri": … }`, where `lake serve` sees `lakeRoot`;
+- `/_lsp`: a WebSocket to the viewer's `lake serve`, one JSON-RPC message per frame.
+
+`lake serve` runs in `lakeRoot` with the project read-only and no network,
+so whatever the page imports must already be built.
+The field `build` is a shell command that builds the project in place.
+The publish page's **Build** button runs it from the project root in the owner's sandbox,
+and when it succeeds, existing lean servers are stopped.
+A reload starts a fresh one against the new build (`startAppBuild` in `src/lib/server/publish.ts`).
 
 ## Security considerations
 
