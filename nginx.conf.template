@@ -84,6 +84,7 @@ http {
         # Block paths that are only intended to be accessed via other origins
         location ^~ /api/auth-route/ { return 404; }
         location ^~ /api/pub-route/ { return 404; }
+        location ^~ /api/perspective-route/ { return 404; }
 
         # Requests are forwarded to Next.js server.
         location / {
@@ -128,4 +129,7 @@ http {
 
     # The file-preview origins: see `nginx-file.conf.template`.
     include $NGINX_CONF_DIR/file.conf;
+
+    # Perspective origins: see `nginx-app.conf.template`.
+    include $NGINX_CONF_DIR/app.conf;
 }

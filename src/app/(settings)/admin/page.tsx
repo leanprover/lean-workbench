@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { CatchySuspense } from '@/app/components/CatchySuspense'
 import { fetchHealth } from '@/lib/server/adminActions'
 import { requireAdmin } from '@/lib/server/auth'
-import { getConfig } from '@/lib/server/config'
+import { getConfig, isAppViewsEnabled } from '@/lib/server/config'
 import { listInstalledToolchains } from '@/lib/server/elan'
 import { listTemplates } from '@/lib/server/projectTemplate'
 
@@ -73,6 +73,9 @@ export default async function AdminPage() {
           <li>
             Publications can be created from projects and viewed without logging in:{' '}
             {config.isPublishingEnabled ? 'enabled' : 'disabled'}
+          </li>
+          <li>
+            Projects can declare apps backed by a Lean server: {isAppViewsEnabled(config) ? 'enabled' : 'disabled'}
           </li>
           <li>
             Projects can be set public, allowing read-write collaboration:{' '}
