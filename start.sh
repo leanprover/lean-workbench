@@ -125,6 +125,8 @@ envsubst '$APP_HOSTNAME_AS_NGINX_REGEX' \
 
 # shellcheck disable=SC2016 # envsubst requires unexpanded variable names
 envsubst '$PUB_HOSTNAME' < "${SCRIPT_DIR}/nginx-pub.conf.template" > "${NGINX_CONF_DIR}/pub.conf"
+# shellcheck disable=SC2016 # envsubst requires unexpanded variable names
+envsubst '$APP_HOSTNAME $APP_HOSTNAME_AS_NGINX_REGEX $APP_BASE_URL' < "${SCRIPT_DIR}/nginx-app.conf.template" > "${NGINX_CONF_DIR}/app.conf"
 
 # Start Nginx in the background
 nginx -e "${NGINX_ERROR_LOG_PATH}" -c "${NGINX_CONF_DIR}/nginx.conf" &
