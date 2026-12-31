@@ -284,8 +284,6 @@ const packageSetSteps: SCRIPT_STEPS = [
         // prettier-ignore
         [
           '--bind', packageSetBuildDir, '/work',
-          '--ro-bind', path.join(packageSetBuildDir, 'lean-toolchain'), '/work/lean-toolchain',
-          '--ro-bind', path.join(packageSetBuildDir, 'lake-manifest.json'), '/work/lake-manifest.json',
           '--ro-bind', getScriptsDir(), '/scripts'
         ]
 
