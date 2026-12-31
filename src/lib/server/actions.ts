@@ -6,8 +6,16 @@
 
 'use server'
 
-import { devModeEmail, devModePassword } from '@leanprover/workbench-shared'
+import {
+  devModeEmail,
+  devModePassword,
+  invalidEmail,
+  zValidatePassword,
+  zValidateUserName,
+} from '@leanprover/workbench-shared'
 import { isDevMode } from '@leanprover/workbench-shared/node'
+import { isAPIError } from 'better-auth/api'
+import { headers } from 'next/headers'
 import { forbidden } from 'next/navigation'
 import z from 'zod'
 
@@ -32,6 +40,37 @@ export async function setIsAdmin(isAdmin: boolean) {
     data: { isAdmin },
   })
 }
+
+// This exists because without the username plugin,
+// better-auth only exposes email-and-password login in authClient.
+export const loginWithPassword = submitAction(
+  z.object({
+    username: zValidateUserName,
+    password: zValidatePassword,
+  }),
+  async ({ username, password }) => {
+    const user = await getDb().user.findUnique({ where: { name: username }, select: { email: true } })
+    // Continuing with a potentially missing user record
+    // reduces opportunity for time-based username enumeration.
+
+    const auth = await getAuth()
+    try {
+      await auth.api.signInEmail({
+        headers: await headers(),
+        body: {
+          email: user?.email ?? invalidEmail,
+          password,
+        },
+      })
+    } catch (e) {
+      if (isAPIError(e) && e.body?.code === 'INVALID_EMAIL_OR_PASSWORD') {
+        return { error: 'Invalid username or password' }
+      }
+      throw e
+    }
+    return { ok: null }
+  },
+)
 
 export const loginDevUser = submitAction(
   z.object({ n: z.int().gte(1) }),

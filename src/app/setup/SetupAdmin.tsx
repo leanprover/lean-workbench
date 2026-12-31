@@ -1,6 +1,6 @@
 'use client'
 
-import { adminEmail, MIN_ADMIN_PASSWORD_LENGTH } from '@leanprover/workbench-shared'
+import { adminEmail, MIN_PASSWORD_LENGTH } from '@leanprover/workbench-shared'
 import { useActionState, useState } from 'react'
 
 import { authClient } from '@/lib/client/auth'
@@ -58,7 +58,7 @@ export function SetupAdmin() {
             name='newPassword'
             autoComplete='new-password'
             type='password'
-            minLength={MIN_ADMIN_PASSWORD_LENGTH}
+            minLength={MIN_PASSWORD_LENGTH}
             value={newPassword}
             onChange={e => setNewPassword(e.target.value)}
             required
@@ -69,7 +69,7 @@ export function SetupAdmin() {
             id='confirm-new-password'
             autoComplete='new-password'
             type='password'
-            minLength={MIN_ADMIN_PASSWORD_LENGTH}
+            minLength={MIN_PASSWORD_LENGTH}
             value={confirmNewPassword}
             onChange={e => setConfirmNewPassword(e.target.value)}
             required

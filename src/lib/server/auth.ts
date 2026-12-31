@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { adminEmail, devModePassword, findSuitableLabelName } from '@leanprover/workbench-shared'
+import { adminEmail, devModePassword, findSuitableLabelName, MIN_PASSWORD_LENGTH } from '@leanprover/workbench-shared'
 import { isDevMode } from '@leanprover/workbench-shared/node'
 import { betterAuth, type CookieOptions, generateId, type SocialProviders } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
@@ -195,7 +195,7 @@ async function createAuth() {
     // Email authentication
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: 8,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
       // Email accounts can only be created by direct DB access
       disableSignUp: true,
     },

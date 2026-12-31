@@ -37,11 +37,11 @@ export async function proxy(request: NextRequest) {
   // Inexpensive check for whether the user has a login cookie. Doesn't check that the cookie is valid!
   const possiblyLoggedIn = getSessionCookie(request, { cookiePrefix: cookiePrefix(cfg) })
 
-  // Forward logged-out users from `/admin` to `/login?admin=true
+  // Forward logged-out users from `/admin` to `/login?username=admin`
   if (!possiblyLoggedIn && request.nextUrl.pathname.match(/^\/admin($|\/)/)) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
-    url.search = '?admin=true'
+    url.search = '?username=admin'
     return NextResponse.redirect(url)
   }
 
