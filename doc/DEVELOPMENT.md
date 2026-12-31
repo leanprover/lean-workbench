@@ -294,8 +294,9 @@ All three can set cookies on the domain `dreamwidth.org`, and requests between t
 This is generally tenable: we're mitigating the worst of the "[cookie tossing](https://security.stackexchange.com/questions/67608/cookie-tossing-explained)" attacks with the `__Host-` cookie-name prefix.
 To make this work, we must:
  - Make sure endpoints defend themselves against CSRF by checking the origin of all requests,
- - Ensure we never set `Domain=` cookies that are accepted by the app itself,
- - Ensure betterAuth only trusts the app's domain,
+ - Ensure betterAuth only trusts the app's exact origin, and not any of its subdomains,
+ - Ensure that all account actions (managing projects, sharing, publishing, settings, admin) are performed by mutation requests to the app's exact origin,
+ - Ensure that nothing on the app's exact origin uses `Domain=` cookies as an authorization credential,
  - Defend against [clickjacking](https://en.wikipedia.org/wiki/Clickjacking).
 
 ### Testing origin separation
