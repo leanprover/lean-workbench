@@ -14,12 +14,20 @@ import {
 export class ProjectMountHandle implements AsyncDisposable {
   /** `bwrap` args to bind the project tree, passed to sandboxes that access the project. */
   readonly bindArgs
+  /** `bwrap` args to bind the project tree read-only. */
+  readonly readOnlyBindArgs
   /** Host overlayfs mount backing {@link bindArgs}, torn down on disposal;
    * absent when the project has no package sets. */
   private readonly overlay
 
-  constructor(bindArgs: string[], overlay?: { mergedDir: string; workDir: string }) {
-    this.bindArgs = bindArgs
+  constructor(
+    hostDir: string,
+    sandboxDir: string,
+    overlay?: { mergedDir: string; workDir: string },
+    extraBindArgs: string[] = [],
+  ) {
+    this.bindArgs = ['--bind', hostDir, sandboxDir, ...extraBindArgs]
+    this.readOnlyBindArgs = ['--ro-bind', hostDir, sandboxDir]
     this.overlay = overlay
   }
 
@@ -103,7 +111,7 @@ export async function buildProjectMount(
   if (lowerDirs.length === 0 && project.readOnlyDeps) throw new Error(`Read-only project has no valid package sets`)
 
   const sandboxProjectDir = bwrapProjectDir(project.name)
-  if (lowerDirs.length === 0) return new ProjectMountHandle(['--bind', projectDir, sandboxProjectDir])
+  if (lowerDirs.length === 0) return new ProjectMountHandle(projectDir, sandboxProjectDir)
 
   // The overlayfs work directory must, per overlayfs requirements,
   // be on the same filesystem as the project directory.
@@ -120,13 +128,12 @@ export async function buildProjectMount(
   // The read-only status of dependencies is enforced with mounts
   const readOnlyBindArgs = (...file: string[]) =>
     project.readOnlyDeps ? ['--ro-bind', path.join(mergedDir, ...file), path.join(sandboxProjectDir, ...file)] : []
-  const bindArgs = [
-    ['--bind', mergedDir, sandboxProjectDir],
+  const extraBindArgs = [
     readOnlyBindArgs('lean-toolchain'),
     readOnlyBindArgs('lake-manifest.json'),
     readOnlyBindArgs('.lake', 'packages'),
   ].flat()
-  const handle = new ProjectMountHandle(bindArgs, { mergedDir, workDir })
+  const handle = new ProjectMountHandle(mergedDir, sandboxProjectDir, { mergedDir, workDir }, extraBindArgs)
 
   try {
     // overlayfs silently falls back to a read-only mount if it can't set up its work directory

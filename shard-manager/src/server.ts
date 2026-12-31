@@ -8,7 +8,7 @@ import { TRPCError } from '@trpc/server'
 import { createHTTPServer } from '@trpc/server/adapters/standalone'
 
 import { inFlightTrpcMutations, serverIsStopping, shardManagerRouter } from './manager.ts'
-import { collabServers, mounts, vscServers } from './state.ts'
+import { collabServers, lspServers, mounts, vscServers } from './state.ts'
 
 const encoder = new TextEncoder()
 const authSecret = encoder.encode(
@@ -67,6 +67,12 @@ async function shutdown(reason: string, error?: unknown) {
     vscServers
       .values()
       .flatMap(vscServersForProject => vscServersForProject.map(vscServer => vscServer[Symbol.asyncDispose]())),
+  )
+
+  console.log('Terminating Lean language servers')
+  await settleAndLogErrors(
+    'terminating Lean language server',
+    lspServers.values().flatMap(handles => handles.map(handle => handle[Symbol.asyncDispose]())),
   )
 
   console.log('Terminating collaboration servers')
