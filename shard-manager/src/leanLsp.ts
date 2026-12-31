@@ -28,6 +28,15 @@ const MAX_LAKE_SERVES = 100
  * Otherwise the old client and the new client would endlessly compete for the connection. */
 const WS_DISPLACED = 4000
 
+/** WebSocket close code sent when the project's app was rebuilt.
+ * A client closed this way should offer to reload, to pick up the new build. */
+const WS_REBUILT = 4001
+
+/** Why {@link stopLeanLsps} stops servers, and what it tells their clients. */
+const STOP_REASONS = {
+  rebuilt: [WS_REBUILT, 'This app was rebuilt. Reload to use the new build.'],
+} as const
+
 /** WebSocket close code, from RFC 6455 section 7.4.1. */
 const WS_TRY_AGAIN_LATER = 1013
 
@@ -273,6 +282,12 @@ export class LeanLspHandle implements AsyncDisposable {
     this.disposables.defer(f)
   }
 
+  /** Close the attached socket, if any, with `code` and `reason`, then shut down. */
+  async close(code: number, reason: string): Promise<void> {
+    this.connection?.ws.close(code, reason)
+    await this[Symbol.asyncDispose]()
+  }
+
   /** Shut the endpoint down and release its resources.
    * Repeated calls produce the same promise. Must be invoked after a `start()` failure. */
   async [Symbol.asyncDispose]() {
@@ -289,6 +304,15 @@ export class LeanLspHandle implements AsyncDisposable {
     })()
     await this.disposing
   }
+}
+
+/** Stops the Lean language servers serving app views of `projectId`,
+ * telling each connected client `reason`. */
+export async function stopLeanLsps(projectId: string, reason: keyof typeof STOP_REASONS): Promise<void> {
+  // Closing a handle removes it from `lspServers` before its first `await`.
+  const handles = lspServers.get(projectId) ?? []
+  const [code, message] = STOP_REASONS[reason]
+  await Promise.all(handles.map(h => h.close(code, message)))
 }
 
 /** Starts a Lean language server for `viewer` on `project` owned by `owner`,

@@ -7,6 +7,8 @@ import { describeValue, errorStr, LAKE_TARGET_RE } from '@leanprover/workbench-s
 import { parse as parseToml } from 'smol-toml'
 import z from 'zod'
 
+import { getConfig, isAppViewsEnabled } from '@/lib/server/config'
+
 /**
  * A project declares the views it supports in a manifest at its root,
  * whose top level maps each view's id to that view's configuration:
@@ -77,6 +79,8 @@ const zAppConfig = z.object({
   dir: zProjectRelativeDir,
   /** Directory in which `lake serve` runs. */
   lakeRoot: zProjectRelativeDir.default('.'),
+  /** Shell command that builds the project in place, run from the project root. */
+  build: z.string().min(1).optional(),
 })
 
 export type AppConfig = z.infer<typeof zAppConfig>
@@ -153,6 +157,18 @@ async function readPublishManifest(projectDir: string): Promise<ManifestFile> {
  * so that the owner reaches the page that says what is wrong with it. */
 export async function hasPublishManifest(projectDir: string): Promise<boolean> {
   return !!(await fs.lstat(publishManifestPath(projectDir)).catch(() => undefined))
+}
+
+/** App-origin path of a project's view. */
+export function viewPath(userName: string, projectName: string, viewId: string) {
+  return `/${userName}/${encodeURIComponent(projectName)}/view/${viewId}`
+}
+
+/** Whether the project declares a usable app view and this server serves apps. */
+export async function declaresApp(projectDir: string): Promise<boolean> {
+  if (!isAppViewsEnabled(getConfig())) return false
+  const manifest = await detectViews(projectDir)
+  return manifest.type === 'declared' && manifest.views.some(v => v.id === 'app' && !('error' in v))
 }
 
 /** Read the publication manifest and resolve the views it declares.

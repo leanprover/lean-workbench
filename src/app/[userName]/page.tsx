@@ -8,7 +8,7 @@ import { requireAuth } from '@/lib/server/auth'
 import { getConfig, isPublishingEnabled } from '@/lib/server/config'
 import { getDb } from '@/lib/server/db'
 import { listTemplates } from '@/lib/server/projectTemplate'
-import { hasPublishManifest } from '@/lib/server/views'
+import { declaresApp, hasPublishManifest, viewPath } from '@/lib/server/views'
 
 import { NewProjectForm } from './NewProjectForm'
 import { ProjectRow } from './ProjectRow'
@@ -40,7 +40,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
     return <PublicProfile viewer={viewerSession.user} user={user} />
   }
 
-  const canPublishHere = isPublishingEnabled(getConfig())
+  const publishingEnabled = isPublishingEnabled(getConfig())
   const [userProjects, otherProjects] = await Promise.all([
     Promise.all(
       (
@@ -58,10 +58,14 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
         })
       )
         .sort(compareLastAccessedDesc)
-        .map(async p => ({
-          ...p,
-          canPublish: canPublishHere && (await hasPublishManifest(getProjectDir(user, p.id))),
-        })),
+        .map(async p => {
+          const projectDir = getProjectDir(user, p.id)
+          return {
+            ...p,
+            canPublish: publishingEnabled && (await hasPublishManifest(projectDir)),
+            appUrl: (await declaresApp(projectDir)) ? viewPath(user.name, p.name, 'app') : undefined,
+          }
+        }),
     ),
     // Construct a list of suggested other projects.
     // Require:
@@ -95,7 +99,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
             <p className='empty'>No projects yet.{templates.length > 0 && ' Create one below.'}</p>
           )}
           <ul className='action-list'>
-            {userProjects.map(({ id, name, isPublic, _count, canPublish, createdAt, perspectives }) => (
+            {userProjects.map(({ id, name, isPublic, _count, canPublish, createdAt, perspectives, appUrl }) => (
               <li key={id}>
                 <ProjectRow
                   projectId={id}
@@ -106,6 +110,7 @@ export default async function ProfileBody({ params: params_ }: { params: Promise
                   canPublish={canPublish}
                   createdAt={createdAt}
                   lastAccessed={perspectives[0]?.lastAccessed ?? null}
+                  appUrl={appUrl}
                 />
               </li>
             ))}
