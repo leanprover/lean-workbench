@@ -33,6 +33,24 @@ import { getShardCoordinator } from './shardConnection'
 import { type BuildPlan } from './views'
 
 const PUBLISH_KEY_PREFIX = 'publish-'
+const APP_BUILD_KEY_PREFIX = 'app-build-'
+
+/** Tracking key of a project's app build. */
+export function appBuildTrackingKey(projectId: string): string {
+  return `${APP_BUILD_KEY_PREFIX}${projectId}`
+}
+
+/** Publication and app builds running across the server,
+ * against `maxConcurrentPublishBuilds`. */
+function atBuildLimit(): boolean {
+  const running = countRunningTrackedCommands(
+    key => key.startsWith(PUBLISH_KEY_PREFIX) || key.startsWith(APP_BUILD_KEY_PREFIX),
+  )
+  return running >= getConfig().maxConcurrentPublishBuilds
+}
+
+const BUILD_LIMIT_ERROR =
+  'The server has reached the limit of how many builds can be active at the same time. Try again later.'
 
 /** Tracking key of a project's build of one view.
  * One build at a time per project and view falls out of
@@ -81,15 +99,7 @@ export async function startPublish(
   kind: string,
   plan: BuildPlan,
 ): Promise<ActionResponse<boolean>> {
-  if (
-    countRunningTrackedCommands(key => key.startsWith(PUBLISH_KEY_PREFIX)) >= getConfig().maxConcurrentPublishBuilds
-  ) {
-    return {
-      error:
-        'The server has reached the limit of how many publication builds can be active at the same time. ' +
-        'Try again later.',
-    }
-  }
+  if (atBuildLimit()) return { error: BUILD_LIMIT_ERROR }
 
   const trackingKey = publishTrackingKey(project.id, kind)
   // `startTrackedCommand` below is what actually claims the key.
@@ -113,37 +123,16 @@ export async function startPublish(
   // Must be the shared mount: a second overlay on the same upper layer would corrupt the project.
   const mount = stack.use(await getShardCoordinator().acquireProjectMount(owner, project))
 
-  const { homeDir } = await getShardCoordinator().ensureHomeDirectory(owner, project)
-  const elanDir = getElanDir()
-  const sandboxHomeDir = bwrapHomeDir(owner.name)
-
   const emitter = startTrackedCommand(
     trackingKey,
     { kind: 'user', userId: owner.id },
     process.execPath,
     // prettier-ignore
     [
-      path.join(getScriptsDir(), 'publish-sandbox.ts'),
-      ...SETPRIV_BWRAP_ARGS,
-      ...bindReadOnly(elanDir),
+      ...(await ownerBuildSandboxArgs(owner, project, mount)),
       '--dir', '/publish',
       '--ro-bind', getScriptsDir(), SANDBOX_SCRIPTS_DIR,
-      // `lake` needs a writable home for its caches.
-      '--bind', homeDir, sandboxHomeDir,
       '--bind', stagingDir, SANDBOX_OUT_DIR,
-      '--setenv', 'HOME', sandboxHomeDir,
-      '--setenv', 'ELAN_HOME', elanDir,
-      '--setenv', 'PATH', `${elanDir}/bin:/usr/local/bin:/usr/bin:/bin`,
-      // The overlay mount makes `lake`'s dependency clones look dubiously owned to Git
-      // (CVE-2022-24765); see the same workaround in `VscodeServerHandle.start`.
-      '--setenv', 'GIT_CONFIG_COUNT', '1',
-      '--setenv', 'GIT_CONFIG_KEY_0', 'safe.directory',
-      '--setenv', 'GIT_CONFIG_VALUE_0', '*',
-      // only use the artifact cache when there is an explicit opt-in
-      '--setenv', 'LAKE_ARTIFACT_CACHE', 'false',
-      '--setenv', 'LAKE_CACHE_DIR', path.join(bwrapProjectDir(project.name), '.cache'),
-      ...mount.bindArgs,
-      '--chdir', bwrapProjectDir(project.name),
       '--',
       path.join(SANDBOX_SCRIPTS_DIR, plan.script), SANDBOX_OUT_DIR, ...plan.args,
     ],
@@ -160,6 +149,85 @@ export async function startPublish(
         }
       } catch (e: unknown) {
         console.error(`[publish] ${project.id}/${kind} did not complete: ${errorStr(e)}`)
+      }
+    })()
+  })
+
+  // The build owns the mount lease from here on.
+  stack.move()
+  return { ok: true }
+}
+
+/** Arguments to `publish-sandbox.ts` for a build of `project` as its owner:
+ * the project's shared mount, read-write, as the working directory,
+ * and the owner's home, elan, and network access, as in the owner's editor session.
+ * Callers append their own binds and then the command. */
+async function ownerBuildSandboxArgs(
+  owner: User,
+  project: Project,
+  mount: { readonly bindArgs: string[] },
+): Promise<string[]> {
+  const { homeDir } = await getShardCoordinator().ensureHomeDirectory(owner, project)
+  const elanDir = getElanDir()
+  const sandboxHomeDir = bwrapHomeDir(owner.name)
+  // prettier-ignore
+  return [
+    path.join(getScriptsDir(), 'publish-sandbox.ts'),
+    ...SETPRIV_BWRAP_ARGS,
+    ...bindReadOnly(elanDir),
+    // `lake` needs a writable home for its caches.
+    '--bind', homeDir, sandboxHomeDir,
+    '--setenv', 'HOME', sandboxHomeDir,
+    '--setenv', 'ELAN_HOME', elanDir,
+    '--setenv', 'PATH', `${elanDir}/bin:/usr/local/bin:/usr/bin:/bin`,
+    // The overlay mount makes `lake`'s dependency clones look dubiously owned to Git
+    // (CVE-2022-24765); see the same workaround in `VscodeServerHandle.start`.
+    '--setenv', 'GIT_CONFIG_COUNT', '1',
+    '--setenv', 'GIT_CONFIG_KEY_0', 'safe.directory',
+    '--setenv', 'GIT_CONFIG_VALUE_0', '*',
+    // only use the artifact cache when there is an explicit opt-in
+    '--setenv', 'LAKE_ARTIFACT_CACHE', 'false',
+    '--setenv', 'LAKE_CACHE_DIR', path.join(bwrapProjectDir(project.name), '.cache'),
+    ...mount.bindArgs,
+    '--chdir', bwrapProjectDir(project.name),
+  ]
+}
+
+/** Start the owner's build of `project`'s app: the shell command `command`, run in place,
+ * streaming its output to `owner` under {@link appBuildTrackingKey}.
+ *
+ * Resolves once the build has been started.
+ * When it succeeds, every Lean server running on the app is stopped,
+ * since a running one may hold modules from before the build. */
+export async function startAppBuild(owner: User, project: Project, command: string): Promise<ActionResponse<boolean>> {
+  if (atBuildLimit()) return { error: BUILD_LIMIT_ERROR }
+
+  const trackingKey = appBuildTrackingKey(project.id)
+  // As in `startPublish`: avoids leasing a mount only to release it.
+  if (getUserTrackedCommandState(owner, trackingKey)?.status === 'running') return { ok: false }
+
+  await using stack = new AsyncDisposableStack()
+  const mount = stack.use(await getShardCoordinator().acquireProjectMount(owner, project))
+
+  const emitter = startTrackedCommand(trackingKey, { kind: 'user', userId: owner.id }, process.execPath, [
+    ...(await ownerBuildSandboxArgs(owner, project, mount)),
+    '--',
+    '/bin/bash',
+    '-c',
+    command,
+  ])
+  if (!emitter) return { ok: false }
+
+  emitter.on('exit', exit => {
+    void (async () => {
+      try {
+        try {
+          if (exit.type === 'success') await getShardCoordinator().stopLeanLsps(project.id, 'rebuilt')
+        } finally {
+          await mount[Symbol.asyncDispose]()
+        }
+      } catch (e: unknown) {
+        console.error(`[app build] ${project.id} did not complete: ${String(e)}`)
       }
     })()
   })

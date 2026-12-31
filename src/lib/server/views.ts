@@ -79,6 +79,8 @@ const zAppConfig = z.object({
   dir: zProjectRelativeDir,
   /** Directory in which `lake serve` runs. */
   lakeRoot: zProjectRelativeDir.default('.'),
+  /** Shell command that builds the project in place, run from the project root. */
+  build: z.string().min(1).optional(),
 })
 
 export type AppConfig = z.infer<typeof zAppConfig>

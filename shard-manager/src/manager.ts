@@ -9,7 +9,7 @@ import { initTRPC, TRPCError } from '@trpc/server'
 import { z } from 'zod'
 
 import { ensureSession as ensureSessionImpl } from './editorSessions.ts'
-import { ensureLeanLsp as ensureLeanLspImpl } from './leanLsp.ts'
+import { ensureLeanLsp as ensureLeanLspImpl, stopLeanLsps as stopLeanLspsImpl } from './leanLsp.ts'
 import { buildProjectMount, type ProjectMountHandle } from './projectMount.ts'
 import type { RcMapLease } from './rcMap.ts'
 import { mounts, vscServers } from './state.ts'
@@ -135,6 +135,18 @@ const ensureLeanLsp = t.procedure
     }),
   )
 
+/** Stop the Lean language servers serving app views of the project. */
+const stopLeanLsps = t.procedure
+  .input(reportingParse(z.object({ projectId: zProjectId, reason: z.enum(['rebuilt']) })))
+  .output(reportingParse(z.null()))
+  .mutation(opts =>
+    trackMutation(async () => {
+      const { projectId, reason } = opts.input
+      await stopLeanLspsImpl(projectId, reason)
+      return null
+    }),
+  )
+
 const killSession = t.procedure
   .input(reportingParse(z.object({ projectId: zProjectId, perspectiveId: z.string() })))
   .output(reportingParse(z.null()))
@@ -178,6 +190,7 @@ export const shardManagerRouter = t.router({
   releaseProjectMount,
   ensureSession,
   ensureLeanLsp,
+  stopLeanLsps,
   killSession,
   listSessions,
   ensureUserHomeDir,
