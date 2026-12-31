@@ -148,13 +148,16 @@ export type InviteCodeWithCreator = InviteCode & { createdBy: { name: string } }
 
 /** Return all currently active invite codes, newest first. */
 export async function listActiveInviteCodes(): Promise<InviteCodeWithCreator[]> {
+  const db = getDb()
   const now = new Date()
-  const invites = await getDb().inviteCode.findMany({
+  return db.inviteCode.findMany({
     where: {
-      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      AND: [
+        { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+        { OR: [{ maxUses: null }, { usedCount: { lt: db.inviteCode.fields.maxUses } }] },
+      ],
     },
     orderBy: { createdAt: 'desc' },
     include: { createdBy: { select: { name: true } } },
   })
-  return invites.filter(invite => isInviteCodeActive(invite, now))
 }

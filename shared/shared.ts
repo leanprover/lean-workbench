@@ -185,9 +185,13 @@ export const adminEmail = 'admin@admin.localhost'
 /** Minimum password length for user accounts. */
 export const MIN_PASSWORD_LENGTH = 8
 
+/** Maximum password length for user accounts (matching better-auth's default). */
+export const MAX_PASSWORD_LENGTH = 128
+
 export const zValidatePassword = z
   .string('Password required')
   .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+  .max(MAX_PASSWORD_LENGTH, `Password must be at most ${MAX_PASSWORD_LENGTH} characters`)
 
 /** Pseudo-email for dev user number `n`. */
 /* v8 ignore next */

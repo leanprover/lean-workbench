@@ -3,7 +3,7 @@
 import { faGithub } from '@fortawesome/free-brands-svg-icons'
 import { faGears, faKey } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { MIN_PASSWORD_LENGTH } from '@leanprover/workbench-shared'
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@leanprover/workbench-shared'
 import { useSearchParams } from 'next/navigation'
 import { startTransition } from 'react'
 import { Button, Disclosure, DisclosurePanel } from 'react-aria-components'
@@ -39,7 +39,6 @@ export function SignInOptions() {
         </Button>
         <DisclosurePanel>
           <form
-            action={passwordLoginAction}
             // Prevent form reset without resorting to fully-controlled components:
             // https://github.com/react/react/issues/29034#issuecomment-2873390387
             onSubmit={event => {
@@ -65,6 +64,7 @@ export function SignInOptions() {
                 name='password'
                 autoComplete='current-password'
                 minLength={MIN_PASSWORD_LENGTH}
+                maxLength={MAX_PASSWORD_LENGTH}
                 required
                 disabled={isPending}
               />

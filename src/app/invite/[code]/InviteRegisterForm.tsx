@@ -1,6 +1,6 @@
 'use client'
 
-import { MIN_PASSWORD_LENGTH } from '@leanprover/workbench-shared'
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@leanprover/workbench-shared'
 import { startTransition } from 'react'
 import { Button } from 'react-aria-components'
 
@@ -43,6 +43,7 @@ export function InviteRegisterForm({ code, invitedBy }: { code: string; invitedB
             name='password'
             autoComplete='new-password'
             minLength={MIN_PASSWORD_LENGTH}
+            maxLength={MAX_PASSWORD_LENGTH}
             required
             disabled={pending}
           />
@@ -54,6 +55,7 @@ export function InviteRegisterForm({ code, invitedBy }: { code: string; invitedB
             name='confirmPassword'
             autoComplete='new-password'
             minLength={MIN_PASSWORD_LENGTH}
+            maxLength={MAX_PASSWORD_LENGTH}
             required
             disabled={pending}
           />

@@ -1,5 +1,6 @@
 import { io } from 'next/cache'
 
+import { requireAdmin } from '@/lib/server/auth'
 import { listActiveInviteCodes } from '@/lib/server/util'
 
 import { InviteLinkRow } from './InviteLinkRow'
@@ -7,6 +8,7 @@ import { NewInviteLinkForm } from './NewInviteLinkForm'
 
 export async function InviteLinks({ baseUrl }: { baseUrl: string }) {
   await io()
+  await requireAdmin()
   const invites = await listActiveInviteCodes()
 
   return (

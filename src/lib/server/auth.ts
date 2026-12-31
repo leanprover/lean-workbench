@@ -1,6 +1,12 @@
 import 'server-only'
 
-import { adminEmail, devModePassword, findSuitableLabelName, MIN_PASSWORD_LENGTH } from '@leanprover/workbench-shared'
+import {
+  adminEmail,
+  devModePassword,
+  findSuitableLabelName,
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+} from '@leanprover/workbench-shared'
 import { isDevMode } from '@leanprover/workbench-shared/node'
 import { betterAuth, type CookieOptions, generateId, type SocialProviders } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
@@ -197,6 +203,7 @@ async function createAuth() {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: MIN_PASSWORD_LENGTH,
+      maxPasswordLength: MAX_PASSWORD_LENGTH,
       // Email accounts can only be created by direct DB access
       disableSignUp: true,
     },
@@ -253,7 +260,7 @@ export async function addCredentialUserInTx(
       id: userId,
       name,
       email,
-      displayName: displayName ?? null,
+      displayName: displayName || null,
       isAdmin,
       confirmedAt: confirmedAt ?? null,
     },
