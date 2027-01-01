@@ -5,7 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/policy-actionlint.yml':
         - 'actions/checkout@v7.0.1'
-        - 'reviewdog/action-actionlint@v1.85.2'
+        - 'reviewdog/action-actionlint@v1.85.3'
     '.github/workflows/policy-commit-convention.yml':
         - 'actions/github-script@v9.0.0'
     '.github/workflows/policy-shellcheck.yml':
@@ -60,8 +60,8 @@ dependencies:
         commit: 'sha1-f87e5991a6d7451dcb8d9637bfbc97413f497069'
         owner_id: 5429470
         repo_id: 288485773
-    'reviewdog/action-actionlint@v1.85.2':
-        ref: 'v1.85.2'
-        commit: 'sha1-baca625080939c679f32b67cc19d618524b0adc2'
+    'reviewdog/action-actionlint@v1.85.3':
+        ref: 'v1.85.3'
+        commit: 'sha1-d45c560fb3782db3d1dfa463ee1922f9ece3efa5'
         owner_id: 48765237
         repo_id: 385059686
